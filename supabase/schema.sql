@@ -1,0 +1,193 @@
+-- =====================================================================
+-- GYMTRACKER — SUPABASE SCHEMA
+-- Run this once in your Supabase project's SQL Editor (SQL Editor > New query).
+-- Safe to re-run: uses IF NOT EXISTS / OR REPLACE where possible.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 1. PROFILES  (one row per auth user)
+-- ---------------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  full_name text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "Profiles are viewable by owner" on public.profiles;
+create policy "Profiles are viewable by owner"
+  on public.profiles for select
+  using (auth.uid() = id);
+
+drop policy if exists "Profiles are editable by owner" on public.profiles;
+create policy "Profiles are editable by owner"
+  on public.profiles for update
+  using (auth.uid() = id);
+
+-- Auto-create a profile row whenever a new auth user signs up.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, full_name)
+  values (new.id, new.raw_user_meta_data ->> 'full_name')
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- ---------------------------------------------------------------------
+-- 2. EXERCISES  (shared library + user-created custom exercises)
+-- ---------------------------------------------------------------------
+create table if not exists public.exercises (
+  id bigint generated always as identity primary key,
+  name text not null unique,
+  muscle_group text not null,
+  created_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.exercises enable row level security;
+
+drop policy if exists "Exercises are readable by authenticated users" on public.exercises;
+create policy "Exercises are readable by authenticated users"
+  on public.exercises for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Users can create their own custom exercises" on public.exercises;
+create policy "Users can create their own custom exercises"
+  on public.exercises for insert
+  to authenticated
+  with check (created_by = auth.uid());
+
+-- ---------------------------------------------------------------------
+-- 3. WORKOUT SESSIONS  (one per workout, holds many exercises/sets)
+-- ---------------------------------------------------------------------
+create table if not exists public.workout_sessions (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  workout_date date not null default current_date,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists workout_sessions_user_date_idx
+  on public.workout_sessions (user_id, workout_date desc);
+
+alter table public.workout_sessions enable row level security;
+
+drop policy if exists "Users manage their own workout sessions" on public.workout_sessions;
+create policy "Users manage their own workout sessions"
+  on public.workout_sessions for all
+  to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- ---------------------------------------------------------------------
+-- 4. WORKOUT SETS  (weight/reps per exercise within a session)
+-- ---------------------------------------------------------------------
+create table if not exists public.workout_sets (
+  id bigint generated always as identity primary key,
+  session_id bigint not null references public.workout_sessions (id) on delete cascade,
+  exercise_id bigint not null references public.exercises (id) on delete restrict,
+  set_number int not null,
+  weight numeric(6, 2) not null check (weight >= 0),
+  reps int not null check (reps >= 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists workout_sets_session_idx on public.workout_sets (session_id);
+create index if not exists workout_sets_exercise_idx on public.workout_sets (exercise_id);
+
+alter table public.workout_sets enable row level security;
+
+-- A user may only touch sets that belong to one of their own sessions.
+drop policy if exists "Users manage sets in their own sessions" on public.workout_sets;
+create policy "Users manage sets in their own sessions"
+  on public.workout_sets for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.workout_sessions s
+      where s.id = workout_sets.session_id and s.user_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.workout_sessions s
+      where s.id = workout_sets.session_id and s.user_id = auth.uid()
+    )
+  );
+
+-- =====================================================================
+-- 5. SEED EXERCISE LIBRARY (110+ exercises across all major muscle groups)
+-- =====================================================================
+insert into public.exercises (name, muscle_group) values
+  -- Chest
+  ('Barbell Bench Press', 'Chest'), ('Incline Barbell Bench Press', 'Chest'),
+  ('Decline Barbell Bench Press', 'Chest'), ('Dumbbell Bench Press', 'Chest'),
+  ('Incline Dumbbell Press', 'Chest'), ('Decline Dumbbell Press', 'Chest'),
+  ('Dumbbell Fly', 'Chest'), ('Incline Dumbbell Fly', 'Chest'),
+  ('Cable Fly', 'Chest'), ('Low-to-High Cable Fly', 'Chest'),
+  ('Pec Deck Machine', 'Chest'), ('Chest Press Machine', 'Chest'),
+  ('Push-Up', 'Chest'), ('Incline Push-Up', 'Chest'), ('Dips (Chest Focus)', 'Chest'),
+  -- Back
+  ('Deadlift', 'Back'), ('Barbell Row', 'Back'), ('Pendlay Row', 'Back'),
+  ('T-Bar Row', 'Back'), ('Seated Cable Row', 'Back'), ('Single-Arm Dumbbell Row', 'Back'),
+  ('Lat Pulldown', 'Back'), ('Wide-Grip Lat Pulldown', 'Back'), ('Close-Grip Lat Pulldown', 'Back'),
+  ('Pull-Up', 'Back'), ('Chin-Up', 'Back'), ('Assisted Pull-Up', 'Back'),
+  ('Straight-Arm Pulldown', 'Back'), ('Face Pull', 'Back'), ('Hyperextension', 'Back'),
+  ('Rack Pull', 'Back'), ('Machine Row', 'Back'),
+  -- Shoulders
+  ('Overhead Barbell Press', 'Shoulders'), ('Seated Dumbbell Shoulder Press', 'Shoulders'),
+  ('Arnold Press', 'Shoulders'), ('Lateral Raise', 'Shoulders'), ('Cable Lateral Raise', 'Shoulders'),
+  ('Front Raise', 'Shoulders'), ('Rear Delt Fly', 'Shoulders'), ('Cable Rear Delt Fly', 'Shoulders'),
+  ('Upright Row', 'Shoulders'), ('Shrug', 'Shoulders'), ('Machine Shoulder Press', 'Shoulders'),
+  ('Push Press', 'Shoulders'),
+  -- Biceps
+  ('Barbell Curl', 'Biceps'), ('EZ-Bar Curl', 'Biceps'), ('Dumbbell Curl', 'Biceps'),
+  ('Hammer Curl', 'Biceps'), ('Incline Dumbbell Curl', 'Biceps'), ('Preacher Curl', 'Biceps'),
+  ('Concentration Curl', 'Biceps'), ('Cable Curl', 'Biceps'), ('Rope Hammer Curl', 'Biceps'),
+  ('Spider Curl', 'Biceps'), ('21s Bicep Curl', 'Biceps'),
+  -- Triceps
+  ('Tricep Pushdown', 'Triceps'), ('Rope Pushdown', 'Triceps'), ('Overhead Tricep Extension', 'Triceps'),
+  ('Skull Crusher', 'Triceps'), ('Close-Grip Bench Press', 'Triceps'), ('Dips (Triceps Focus)', 'Triceps'),
+  ('Tricep Kickback', 'Triceps'), ('Single-Arm Overhead Extension', 'Triceps'),
+  ('Diamond Push-Up', 'Triceps'), ('Cable Overhead Extension', 'Triceps'),
+  -- Legs
+  ('Back Squat', 'Legs'), ('Front Squat', 'Legs'), ('Leg Press', 'Legs'),
+  ('Bulgarian Split Squat', 'Legs'), ('Walking Lunge', 'Legs'), ('Reverse Lunge', 'Legs'),
+  ('Leg Extension', 'Legs'), ('Lying Leg Curl', 'Legs'), ('Seated Leg Curl', 'Legs'),
+  ('Romanian Deadlift', 'Legs'), ('Stiff-Leg Deadlift', 'Legs'), ('Goblet Squat', 'Legs'),
+  ('Hack Squat', 'Legs'), ('Step-Up', 'Legs'), ('Sissy Squat', 'Legs'), ('Smith Machine Squat', 'Legs'),
+  -- Glutes
+  ('Hip Thrust', 'Glutes'), ('Barbell Glute Bridge', 'Glutes'), ('Cable Kickback', 'Glutes'),
+  ('Sumo Deadlift', 'Glutes'), ('Cable Pull-Through', 'Glutes'), ('Glute Machine', 'Glutes'),
+  ('Single-Leg Hip Thrust', 'Glutes'), ('Curtsy Lunge', 'Glutes'),
+  -- Abs / Core
+  ('Crunch', 'Abs'), ('Cable Crunch', 'Abs'), ('Hanging Leg Raise', 'Abs'),
+  ('Hanging Knee Raise', 'Abs'), ('Plank', 'Abs'), ('Side Plank', 'Abs'),
+  ('Russian Twist', 'Abs'), ('Ab Wheel Rollout', 'Abs'), ('Sit-Up', 'Abs'),
+  ('Bicycle Crunch', 'Abs'), ('Mountain Climber', 'Abs'), ('Flutter Kick', 'Abs'),
+  ('Machine Crunch', 'Abs'), ('Toes to Bar', 'Abs'),
+  -- Calves
+  ('Standing Calf Raise', 'Calves'), ('Seated Calf Raise', 'Calves'),
+  ('Leg Press Calf Raise', 'Calves'), ('Single-Leg Calf Raise', 'Calves'),
+  ('Donkey Calf Raise', 'Calves'),
+  -- Forearms
+  ('Wrist Curl', 'Forearms'), ('Reverse Wrist Curl', 'Forearms'),
+  ('Farmer''s Carry', 'Forearms'), ('Reverse Curl', 'Forearms'),
+  ('Plate Pinch Hold', 'Forearms'), ('Dead Hang', 'Forearms'),
+  -- Full Body / Olympic
+  ('Clean and Jerk', 'Full Body'), ('Snatch', 'Full Body'), ('Kettlebell Swing', 'Full Body'),
+  ('Thruster', 'Full Body'), ('Burpee', 'Full Body'), ('Battle Ropes', 'Full Body'),
+  ('Turkish Get-Up', 'Full Body'), ('Clean', 'Full Body'), ('Man Maker', 'Full Body')
+on conflict (name) do nothing;

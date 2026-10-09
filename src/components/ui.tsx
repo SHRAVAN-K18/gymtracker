@@ -1,0 +1,180 @@
+import {
+  ActivityIndicator,
+  Pressable,
+  PressableProps,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+  ViewProps,
+} from 'react-native';
+
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+
+export function Screen({ style, ...props }: ViewProps) {
+  return <View style={[styles.screen, style]} {...props} />;
+}
+
+export function Card({ style, ...props }: ViewProps) {
+  return <View style={[styles.card, style]} {...props} />;
+}
+
+type ButtonProps = PressableProps & {
+  label: string;
+  variant?: 'primary' | 'secondary' | 'ghost';
+  loading?: boolean;
+};
+
+export function Button({
+  label,
+  variant = 'primary',
+  loading,
+  disabled,
+  style,
+  ...props
+}: ButtonProps) {
+  const isDisabled = disabled || loading;
+
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.button,
+        variant === 'primary' && styles.buttonPrimary,
+        variant === 'secondary' && styles.buttonSecondary,
+        variant === 'ghost' && styles.buttonGhost,
+        isDisabled && styles.buttonDisabled,
+        pressed && !isDisabled && styles.buttonPressed,
+        style as object,
+      ]}
+      disabled={isDisabled}
+      {...props}>
+      {loading ? (
+        <ActivityIndicator color={variant === 'primary' ? Colors.accentText : Colors.text} />
+      ) : (
+        <Text
+          style={[
+            styles.buttonText,
+            variant === 'primary' && styles.buttonTextPrimary,
+            variant !== 'primary' && styles.buttonTextSecondary,
+          ]}>
+          {label}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+export function TextField(props: TextInputProps) {
+  return (
+    <TextInput
+      {...props}
+      style={[styles.input, props.style]}
+      placeholderTextColor={Colors.textMuted}
+    />
+  );
+}
+
+export function ScreenTitle({ children }: { children: React.ReactNode }) {
+  return <Text style={styles.screenTitle}>{children}</Text>;
+}
+
+export function Subtitle({ children }: { children: React.ReactNode }) {
+  return <Text style={styles.subtitle}>{children}</Text>;
+}
+
+export function EmptyState({ label }: { label: string }) {
+  return (
+    <View style={styles.emptyState}>
+      <Text style={styles.emptyStateText}>{label}</Text>
+    </View>
+  );
+}
+
+export function LoadingState() {
+  return (
+    <View style={styles.loadingState}>
+      <ActivityIndicator size="large" color={Colors.text} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  card: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  button: {
+    borderRadius: Radius.md,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+  },
+  buttonPrimary: {
+    backgroundColor: Colors.accent,
+  },
+  buttonSecondary: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  buttonGhost: {
+    backgroundColor: 'transparent',
+    paddingVertical: 10,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  buttonPressed: {
+    opacity: 0.8,
+  },
+  buttonText: {
+    fontSize: FontSize.md,
+    fontWeight: '700',
+  },
+  buttonTextPrimary: {
+    color: Colors.accentText,
+  },
+  buttonTextSecondary: {
+    color: Colors.text,
+  },
+  input: {
+    backgroundColor: Colors.surface,
+    color: Colors.text,
+    padding: 16,
+    borderRadius: Radius.md,
+    fontSize: FontSize.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  screenTitle: {
+    color: Colors.text,
+    fontSize: FontSize.xxl,
+    fontWeight: '800',
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.md,
+  },
+  emptyState: {
+    paddingVertical: Spacing.xxl,
+    alignItems: 'center',
+  },
+  emptyStateText: {
+    color: Colors.textMuted,
+    fontSize: FontSize.sm,
+  },
+  loadingState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});
