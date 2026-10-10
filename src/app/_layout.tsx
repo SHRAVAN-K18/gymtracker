@@ -2,6 +2,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
+import { useAppUpdates } from '@/lib/use-app-updates';
 
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { handleAuthDeepLink } from '@/lib/auth-deep-link';
@@ -28,6 +29,7 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useAuthDeepLinks();
+  useAppUpdates();
 
   useEffect(() => {
     if (initializing) return;
