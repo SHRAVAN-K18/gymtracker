@@ -67,7 +67,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View>
-            <Text style={styles.eyebrow}>GYMTRACKER update check</Text>
+            <Text style={styles.eyebrow}>GYMTRACKER</Text>
             <Text style={styles.title}>Dashboard</Text>
           </View>
           <Button label="Log out" variant="ghost" onPress={handleLogout} />
