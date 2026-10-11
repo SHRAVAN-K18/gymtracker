@@ -148,10 +148,24 @@ export default function ExercisesScreen() {
           <Text style={styles.back}>‹</Text>
         </Pressable>
         <Text style={styles.title}>ADD EXERCISE</Text>
-        <Pressable onPress={() => setShowForm((value) => !value)} hitSlop={10}>
-          <Text style={styles.addCustom}>{showForm ? 'Close' : '+ Custom'}</Text>
-        </Pressable>
       </View>
+
+      <TextField
+        placeholder="Search exercises or muscle group..."
+        value={search}
+        onChangeText={setSearch}
+        style={styles.search}
+      />
+
+      <Pressable style={[styles.exercise, styles.customRow]} onPress={() => setShowForm((v) => !v)}>
+        <View style={styles.exerciseText}>
+          <Text style={styles.exerciseName}>
+            {showForm ? 'Close' : 'Create custom exercise'}
+          </Text>
+          <Text style={styles.muscle}>Private to your account</Text>
+        </View>
+        <Text style={styles.plus}>{showForm ? '×' : '+'}</Text>
+      </Pressable>
 
       {showForm && (
         <Card style={styles.form}>
@@ -179,16 +193,8 @@ export default function ExercisesScreen() {
           </View>
 
           <Button label="SAVE & START LOGGING" loading={saving} onPress={createExercise} />
-          <Text style={styles.hint}>Custom exercises are private to your account.</Text>
         </Card>
       )}
-
-      <TextField
-        placeholder="Search exercises or muscle group..."
-        value={search}
-        onChangeText={setSearch}
-        style={styles.search}
-      />
 
       {loading ? (
         <LoadingState />
@@ -339,6 +345,15 @@ const styles = StyleSheet.create({
   arrow: {
     color: Colors.textSecondary,
     fontSize: 24,
+  },
+    customRow: {
+    borderStyle: 'dashed',
+    borderColor: Colors.textMuted,
+  },
+  plus: {
+    color: Colors.text,
+    fontSize: 26,
+    fontWeight: '300',
   },
   footer: {
     paddingTop: Spacing.sm,
