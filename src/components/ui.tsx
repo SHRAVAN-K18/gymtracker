@@ -65,12 +65,12 @@ export function Button({
   );
 }
 
-export function TextField(props: TextInputProps) {
+export function TextField({ style, ...props }: TextInputProps) {
   return (
     <TextInput
-      {...props}
-      style={[styles.input, props.style]}
       placeholderTextColor={Colors.textMuted}
+      style={[styles.input, style]}
+      {...props}
     />
   );
 }

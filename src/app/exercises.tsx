@@ -1,20 +1,33 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, EmptyState, LoadingState, Screen, TextField } from '@/components/ui';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Button, Card, EmptyState, LoadingState, Screen, TextField } from '@/components/ui';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 import { Exercise } from '@/lib/types';
 
+const MUSCLE_GROUPS = [
+  'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs',
+  'Glutes', 'Abs', 'Calves', 'Forearms', 'Full Body',
+];
+
 export default function ExercisesScreen() {
   const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  const userId = session?.user.id;
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+
+  const [showForm, setShowForm] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newGroup, setNewGroup] = useState(MUSCLE_GROUPS[0]);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadExercises();
@@ -27,9 +40,7 @@ export default function ExercisesScreen() {
       .select('id, name, muscle_group, created_by')
       .order('name');
 
-    if (error) {
-      console.log('Exercise loading error:', error.message);
-    }
+    if (error) console.log('Exercise loading error:', error.message);
 
     setExercises(data ?? []);
     setLoading(false);
@@ -55,6 +66,81 @@ export default function ExercisesScreen() {
     });
   }
 
+  async function createExercise() {
+    const name = newName.trim().replace(/\s+/g, ' ');
+
+    if (name.length < 2 || name.length > 60) {
+      Alert.alert('Invalid name', 'Exercise names must be 2 to 60 characters.');
+      return;
+    }
+    if (!userId) {
+      Alert.alert('Not logged in', 'Please log in again.');
+      return;
+    }
+    if (exercises.some((e) => e.name.toLowerCase() === name.toLowerCase())) {
+      Alert.alert('Already exists', 'An exercise with that name is already in your list.');
+      return;
+    }
+
+    setSaving(true);
+    const { data, error } = await supabase
+      .from('exercises')
+      .insert({ name, muscle_group: newGroup, created_by: userId })
+      .select('id, name, muscle_group, created_by')
+      .single();
+    setSaving(false);
+
+    if (error || !data) {
+      Alert.alert(
+        'Could not add exercise',
+        error?.code === '23505'
+          ? 'You already have an exercise with that name.'
+          : (error?.message ?? 'Try again.')
+      );
+      return;
+    }
+
+    setExercises((current) =>
+      [...current, data].sort((a, b) => a.name.localeCompare(b.name))
+    );
+    setNewName('');
+    setShowForm(false);
+    setSearch('');
+    selectExercise(data);
+  }
+
+  function confirmDelete(exercise: Exercise) {
+    Alert.alert('Delete custom exercise?', `Remove "${exercise.name}" from your exercise list?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          const { data, error } = await supabase
+            .from('exercises')
+            .delete()
+            .eq('id', exercise.id)
+            .select('id');
+
+          if (error) {
+            Alert.alert(
+              error.code === '23503' ? 'Exercise in use' : 'Error',
+              error.code === '23503'
+                ? 'This exercise is part of your logged workouts, so it cannot be deleted.'
+                : error.message
+            );
+            return;
+          }
+          if (!data || data.length === 0) {
+            Alert.alert('Error', 'Could not delete this exercise.');
+            return;
+          }
+          setExercises((current) => current.filter((e) => e.id !== exercise.id));
+        },
+      },
+    ]);
+  }
+
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
       <View style={styles.header}>
@@ -62,10 +148,42 @@ export default function ExercisesScreen() {
           <Text style={styles.back}>‹</Text>
         </Pressable>
         <Text style={styles.title}>ADD EXERCISE</Text>
+        <Pressable onPress={() => setShowForm((value) => !value)} hitSlop={10}>
+          <Text style={styles.addCustom}>{showForm ? 'Close' : '+ Custom'}</Text>
+        </Pressable>
       </View>
 
+      {showForm && (
+        <Card style={styles.form}>
+          <Text style={styles.label}>NEW CUSTOM EXERCISE</Text>
+          <TextField
+            placeholder="Exercise name"
+            value={newName}
+            onChangeText={setNewName}
+            maxLength={60}
+            autoCapitalize="words"
+          />
+
+          <Text style={styles.label}>MUSCLE GROUP</Text>
+          <View style={styles.chips}>
+            {MUSCLE_GROUPS.map((group) => (
+              <Pressable
+                key={group}
+                onPress={() => setNewGroup(group)}
+                style={[styles.chip, newGroup === group && styles.chipActive]}>
+                <Text style={[styles.chipText, newGroup === group && styles.chipTextActive]}>
+                  {group}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <Button label="SAVE & START LOGGING" loading={saving} onPress={createExercise} />
+          <Text style={styles.hint}>Custom exercises are private to your account.</Text>
+        </Card>
+      )}
+
       <TextField
-       
         placeholder="Search exercises or muscle group..."
         value={search}
         onChangeText={setSearch}
@@ -79,17 +197,43 @@ export default function ExercisesScreen() {
           data={filteredExercises}
           keyExtractor={(item) => item.id.toString()}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl }}
-          renderItem={({ item }) => (
-            <Pressable style={styles.exercise} onPress={() => selectExercise(item)}>
-              <View>
-                <Text style={styles.exerciseName}>{item.name}</Text>
-                <Text style={styles.muscle}>{item.muscle_group}</Text>
-              </View>
-              <Text style={styles.arrow}>›</Text>
-            </Pressable>
-          )}
-          ListEmptyComponent={<EmptyState label="No exercises found." />}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: Spacing.lg }}
+          renderItem={({ item }) => {
+            const isCustom = item.created_by !== null;
+            return (
+              <Pressable style={styles.exercise} onPress={() => selectExercise(item)}>
+                <View style={styles.exerciseText}>
+                  <Text style={styles.exerciseName}>{item.name}</Text>
+                  <Text style={styles.muscle}>
+                    {item.muscle_group}
+                    {isCustom ? ' · Custom' : ''}
+                  </Text>
+                </View>
+                {isCustom && (
+                  <Pressable onPress={() => confirmDelete(item)} hitSlop={10}>
+                    <Text style={styles.delete}>Delete</Text>
+                  </Pressable>
+                )}
+                <Text style={styles.arrow}>›</Text>
+              </Pressable>
+            );
+          }}
+          ListEmptyComponent={
+            <View>
+              <EmptyState label="No exercises found." />
+              {search.trim().length > 1 && (
+                <Button
+                  label={`ADD "${search.trim()}" AS CUSTOM`}
+                  variant="secondary"
+                  onPress={() => {
+                    setNewName(search.trim());
+                    setShowForm(true);
+                  }}
+                />
+              )}
+            </View>
+          }
         />
       )}
 
@@ -112,9 +256,53 @@ const styles = StyleSheet.create({
     marginRight: Spacing.sm,
   },
   title: {
+    flex: 1,
     color: Colors.text,
     fontSize: FontSize.xl,
     fontWeight: '800',
+  },
+  addCustom: {
+    color: Colors.text,
+    fontSize: FontSize.sm,
+    fontWeight: '700',
+  },
+  form: {
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  label: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+    fontWeight: '700',
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  chip: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  chipActive: {
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
+  },
+  chipText: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+  },
+  chipTextActive: {
+    color: Colors.accentText,
+    fontWeight: '700',
+  },
+  hint: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+    textAlign: 'center',
   },
   search: {
     marginBottom: Spacing.md,
@@ -127,8 +315,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: Spacing.sm,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  exerciseText: {
+    flex: 1,
   },
   exerciseName: {
     color: Colors.text,
@@ -139,6 +329,12 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 4,
     fontSize: FontSize.xs,
+  },
+  delete: {
+    color: Colors.danger,
+    fontSize: FontSize.xs,
+    fontWeight: '600',
+    marginRight: Spacing.md,
   },
   arrow: {
     color: Colors.textSecondary,
