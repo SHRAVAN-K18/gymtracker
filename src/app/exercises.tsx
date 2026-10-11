@@ -9,6 +9,8 @@ import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 import { Exercise } from '@/lib/types';
 
+import { FinishDialog, FinishSummary, PrResult } from '@/components/finish-dialog';
+
 const MUSCLE_GROUPS = [
   'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs',
   'Glutes', 'Abs', 'Calves', 'Forearms', 'Full Body',
@@ -23,6 +25,8 @@ export default function ExercisesScreen() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [finishing, setFinishing] = useState(false);
+  const [summary, setSummary] = useState<FinishSummary | null>(null);
 
   const [showForm, setShowForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -140,6 +144,48 @@ export default function ExercisesScreen() {
       },
     ]);
   }
+    async function finishWorkout() {
+    if (finishing) return;
+
+    if (!sessionId) {
+      router.replace('/home');
+      return;
+    }
+
+    setFinishing(true);
+
+    const { data: setRows, error: setsError } = await supabase
+      .from('workout_sets')
+      .select('exercise_id, weight, reps')
+      .eq('session_id', Number(sessionId));
+
+    // Nothing logged (or couldn't read it): skip the celebration.
+    if (setsError || !setRows || setRows.length === 0) {
+      setFinishing(false);
+      router.replace('/home');
+      return;
+    }
+
+    const volume = setRows.reduce((sum, s) => sum + Number(s.weight) * Number(s.reps), 0);
+    const exerciseCount = new Set(setRows.map((s) => s.exercise_id)).size;
+
+    // If the SQL function isn't installed yet this simply returns nothing.
+    const { data: prRows } = await supabase.rpc('session_prs', {
+      p_session_id: Number(sessionId),
+    });
+
+    const prs: PrResult[] = ((prRows ?? []) as PrResult[]).map((r) => ({
+      ...r,
+      exercise_id: Number(r.exercise_id),
+      best_weight: Number(r.best_weight),
+      best_reps: Number(r.best_reps),
+      est_1rm: Number(r.est_1rm),
+      previous_best: Number(r.previous_best),
+    }));
+
+    setFinishing(false);
+    setSummary({ exercises: exerciseCount, sets: setRows.length, volume, prs });
+  }
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
@@ -244,8 +290,15 @@ export default function ExercisesScreen() {
       )}
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
-        <Button label="FINISH WORKOUT" variant="secondary" onPress={() => router.replace('/home')} />
+        <Button
+          label="FINISH WORKOUT"
+          variant="secondary"
+          loading={finishing}
+          onPress={finishWorkout}
+        />
       </View>
+
+      <FinishDialog summary={summary} onClose={() => router.replace('/home')} />
     </Screen>
   );
 }

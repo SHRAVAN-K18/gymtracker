@@ -2,7 +2,7 @@ import { Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
+import { ProgressCarousel } from '@/components/progress-carousel';
 import { Button, Card, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { calculateStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
@@ -94,13 +94,9 @@ export default function HomeScreen() {
               variant="secondary"
               onPress={() => router.push('/history' as Href)}
             />
-            <Button
-  label="PROGRESS & RECORDS"
-  variant="secondary"
-  onPress={() => router.push('/progress' as Href)}
-/>
+                        
 
-            <View style={styles.section}>
+            <View style={styles.section}> 
               <Text style={styles.sectionTitle}>Recent workout</Text>
               {!lastSession ? (
                 <Card>
@@ -121,7 +117,9 @@ export default function HomeScreen() {
                   ))}
                 </Card>
               )}
+              
             </View>
+            <ProgressCarousel />
           </>
         )}
       </ScrollView>
