@@ -44,7 +44,7 @@ export default function LogExerciseScreen() {
     setSets((current) => current.filter((set) => set.key !== key));
   }
 
-  async function saveExercise() {
+   async function saveExercise() {
     if (saving) return;
 
     if (!sessionId || !exerciseId) {
@@ -61,6 +61,12 @@ export default function LogExerciseScreen() {
 
     setSaving(true);
 
+    // Best estimated 1RM before this save, computed on the server for this user only.
+    // If the SQL functions aren't installed yet this is null and the save still works.
+    const { data: previousBest } = await supabase.rpc('best_e1rm', {
+      p_exercise_id: Number(exerciseId),
+    });
+
     const setsToInsert = validSets.map((set, index) => ({
       session_id: Number(sessionId),
       exercise_id: Number(exerciseId),
@@ -75,6 +81,19 @@ export default function LogExerciseScreen() {
 
     if (error) {
       Alert.alert('Error', error.message);
+      return;
+    }
+
+    const newBest = Math.max(...setsToInsert.map((s) => s.weight * (1 + s.reps / 30)));
+    const oldBest = Number(previousBest ?? 0);
+
+    if (oldBest > 0 && newBest > oldBest + 0.05) {
+      Alert.alert(
+        '🏆 New personal record!',
+        `Estimated 1RM: ${newBest.toFixed(1)} kg (previous best ${oldBest.toFixed(1)} kg).`,
+        [{ text: 'Nice!', onPress: () => router.back() }],
+        { cancelable: false }
+      );
       return;
     }
 

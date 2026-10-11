@@ -94,6 +94,11 @@ export default function HomeScreen() {
               variant="secondary"
               onPress={() => router.push('/history' as Href)}
             />
+            <Button
+  label="PROGRESS & RECORDS"
+  variant="secondary"
+  onPress={() => router.push('/progress' as Href)}
+/>
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Recent workout</Text>
