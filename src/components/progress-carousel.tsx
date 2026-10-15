@@ -1,73 +1,24 @@
 import { Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { SwipeCarousel } from '@/components/swipe-carousel';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
-import { supabase } from '@/lib/supabase';
+import { loadGroups, Point, Slide } from '@/lib/progress-data';
 
-type Point = {
-  session_date: string;
-  sid: number;
-  est_1rm: number;
-  is_pr: boolean;
-};
-
-export type Slide = {
-  exerciseId: number;
-  name: string;
-  muscleGroup: string;
-  points: Point[];
-};
-
-type RecordRow = {
-  exercise_id: number;
-  exercise_name: string;
-  muscle_group: string;
-  achieved_on: string;
-};
-
-const CYCLE_MS = 4500; // time each graph stays on screen
-const MAX_SLIDES = 5; // how many exercises to cycle through
-const MAX_POINTS = 12; // sessions shown per graph
+const MAX_SLIDES = 5; // exercises cycled on the home card
 const CHART_HEIGHT = 140;
+const noop = () => {};
 
-async function loadSlides(): Promise<Slide[]> {
-  const { data: records, error } = await supabase.rpc('personal_records');
-  if (error || !records) return [];
+// Home card: the 8 most recently trained exercises, then the ones with the most sessions.
+async function loadHomeSlides(): Promise<Slide[]> {
+  const groups = await loadGroups();
+  const lastDate = (s: Slide) => s.points[s.points.length - 1].session_date;
 
-  // Look at the 8 most recently trained exercises, then keep the best-filled graphs.
-  const recent = [...(records as RecordRow[])]
-    .sort((a, b) => (a.achieved_on < b.achieved_on ? 1 : -1))
-    .slice(0, 8);
-
-  const results = await Promise.all(
-    recent.map(async (record): Promise<Slide | null> => {
-      const { data, error: progressError } = await supabase.rpc('exercise_progress', {
-        p_exercise_id: Number(record.exercise_id),
-      });
-      if (progressError || !data) return null;
-
-      const points = (data as Point[]).slice(-MAX_POINTS).map((p) => ({
-        session_date: p.session_date,
-        sid: Number(p.sid),
-        est_1rm: Number(p.est_1rm),
-        is_pr: Boolean(p.is_pr),
-      }));
-
-      // Skip exercises logged at 0 kg: their graph would just be a flat line.
-      if (points.length === 0 || Math.max(...points.map((p) => p.est_1rm)) <= 0) return null;
-
-      return {
-        exerciseId: Number(record.exercise_id),
-        name: record.exercise_name,
-        muscleGroup: record.muscle_group,
-        points,
-      };
-    })
-  );
-
-  return results
-    .filter((slide): slide is Slide => slide !== null)
+  return groups
+    .flatMap((g) => g.slides)
+    .sort((a, b) => (lastDate(a) < lastDate(b) ? 1 : -1))
+    .slice(0, 8)
     .sort((a, b) => b.points.length - a.points.length)
     .slice(0, MAX_SLIDES);
 }
@@ -75,17 +26,12 @@ async function loadSlides(): Promise<Slide[]> {
 export function ProgressCarousel() {
   const [slides, setSlides] = useState<Slide[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [index, setIndex] = useState(0);
-  const [chartWidth, setChartWidth] = useState(0);
-  const [fade] = useState(() => new Animated.Value(1));
-
-  const count = slides.length;
 
   // Reload whenever the home screen comes into focus (e.g. after finishing a workout).
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      loadSlides()
+      loadHomeSlides()
         .then((result) => {
           if (!active) return;
           setSlides(result);
@@ -102,74 +48,36 @@ export function ProgressCarousel() {
     }, [])
   );
 
-  // Cycle the graphs while the home screen is visible.
-  useFocusEffect(
-    useCallback(() => {
-      if (count < 2) return;
-
-      const timer = setInterval(() => {
-        Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: true }).start(
-          ({ finished }) => {
-            if (!finished) return;
-            setIndex((current) => (current + 1) % count);
-            Animated.timing(fade, { toValue: 1, duration: 320, useNativeDriver: true }).start();
-          }
-        );
-      }, CYCLE_MS);
-
-      return () => {
-        clearInterval(timer);
-        fade.stopAnimation();
-        fade.setValue(1);
-      };
-    }, [count, fade])
-  );
-
-  const slide = count > 0 ? slides[index % count] : null;
+  const openProgress = () => router.push('/progress' as Href);
 
   return (
-    <Pressable
-      onPress={() => router.push('/progress' as Href)}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
-      <View style={styles.topRow}>
+    <View style={styles.card}>
+      <Pressable style={styles.topRow} onPress={openProgress}>
         <Text style={styles.eyebrow}>PROGRESS & RECORDS</Text>
         <Text style={styles.viewAll}>View all ›</Text>
-      </View>
+      </Pressable>
 
       {!loaded ? (
         <View style={styles.placeholder}>
           <Text style={styles.placeholderText}>Loading your progress…</Text>
         </View>
-      ) : !slide ? (
-        <View style={styles.placeholder}>
+      ) : slides.length === 0 ? (
+        <Pressable style={styles.placeholder} onPress={openProgress}>
           <Text style={styles.placeholderTitle}>Your strength graph lives here</Text>
           <Text style={styles.placeholderText}>
             Log the same exercise on a few different days and its graph will appear.
           </Text>
-        </View>
+        </Pressable>
       ) : (
-        <>
-          <Animated.View style={{ opacity: fade }}>
-            <SlideContent
-              slide={slide}
-              chartWidth={chartWidth}
-              onLayoutWidth={setChartWidth}
-            />
-          </Animated.View>
-
-          {count > 1 && (
-            <View style={styles.dots}>
-              {slides.map((s, i) => (
-                <View
-                  key={s.exerciseId}
-                  style={[styles.dot, i === index % count && styles.dotActive]}
-                />
-              ))}
-            </View>
+        <SwipeCarousel
+          count={slides.length}
+          onPressItem={openProgress}
+          renderItem={(i, width) => (
+            <SlideContent slide={slides[i]} chartWidth={width} onLayoutWidth={noop} />
           )}
-        </>
+        />
       )}
-    </Pressable>
+    </View>
   );
 }
 
@@ -177,10 +85,12 @@ export function SlideContent({
   slide,
   chartWidth,
   onLayoutWidth,
+  showMuscle = true,
 }: {
   slide: Slide;
   chartWidth: number;
   onLayoutWidth: (width: number) => void;
+  showMuscle?: boolean;
 }) {
   const { points } = slide;
   const first = points[0];
@@ -195,7 +105,7 @@ export function SlideContent({
           <Text style={styles.exerciseName} numberOfLines={1}>
             {slide.name}
           </Text>
-          <Text style={styles.muscle}>{slide.muscleGroup}</Text>
+          {showMuscle && <Text style={styles.muscle}>{slide.muscleGroup}</Text>}
         </View>
 
         <View style={styles.valueBlock}>
@@ -213,9 +123,7 @@ export function SlideContent({
       <View
         style={styles.chartArea}
         onLayout={(event) => onLayoutWidth(event.nativeEvent.layout.width)}>
-        {chartWidth > 0 && (
-          <LineChart points={points} width={chartWidth} height={CHART_HEIGHT} />
-        )}
+        {chartWidth > 0 && <LineChart points={points} width={chartWidth} height={CHART_HEIGHT} />}
       </View>
 
       <View style={styles.axisRow}>
@@ -326,9 +234,6 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     marginTop: Spacing.lg,
   },
-  cardPressed: {
-    opacity: 0.85,
-  },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -341,11 +246,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1,
   },
-  viewAll: {
-    color: Colors.text,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-  },
+  viewAll: { color: Colors.text, fontSize: FontSize.xs, fontWeight: '700' },
   placeholder: {
     height: CHART_HEIGHT + 70,
     justifyContent: 'center',
@@ -359,56 +260,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
   },
-  placeholderText: {
-    color: Colors.textMuted,
-    fontSize: FontSize.sm,
-    textAlign: 'center',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.sm,
-  },
-  titleText: {
-    flex: 1,
-    paddingRight: Spacing.sm,
-  },
-  exerciseName: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '800',
-  },
-  muscle: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    marginTop: 2,
-  },
-  valueBlock: {
-    alignItems: 'flex-end',
-  },
-  value: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '800',
-  },
-  change: {
-    color: Colors.success,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  changeDown: {
-    color: Colors.danger,
-  },
-  changeMuted: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    marginTop: 2,
-  },
-  chartArea: {
-    height: CHART_HEIGHT,
-    width: '100%',
-  },
+  placeholderText: { color: Colors.textMuted, fontSize: FontSize.sm, textAlign: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.sm },
+  titleText: { flex: 1, paddingRight: Spacing.sm },
+  exerciseName: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
+  muscle: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
+  valueBlock: { alignItems: 'flex-end' },
+  value: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
+  change: { color: Colors.success, fontSize: FontSize.xs, fontWeight: '700', marginTop: 2 },
+  changeDown: { color: Colors.danger },
+  changeMuted: { color: Colors.textMuted, fontSize: FontSize.xs, marginTop: 2 },
+  chartArea: { height: CHART_HEIGHT, width: '100%' },
   gridLine: {
     position: 'absolute',
     left: 0,
@@ -422,41 +284,13 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     backgroundColor: Colors.text,
   },
-  chartDot: {
-    position: 'absolute',
-    backgroundColor: Colors.textSecondary,
-  },
-  chartDotPr: {
-    backgroundColor: Colors.success,
-  },
+  chartDot: { position: 'absolute', backgroundColor: Colors.textSecondary },
+  chartDotPr: { backgroundColor: Colors.success },
   chartDotLast: {
     backgroundColor: Colors.text,
     borderWidth: 2,
     borderColor: Colors.surface,
   },
-  axisRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: Spacing.sm,
-  },
-  axisText: {
-    color: Colors.textMuted,
-    fontSize: 10,
-  },
-  dots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: Spacing.md,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.border,
-  },
-  dotActive: {
-    width: 18,
-    backgroundColor: Colors.text,
-  },
+  axisRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.sm },
+  axisText: { color: Colors.textMuted, fontSize: 10 },
 });

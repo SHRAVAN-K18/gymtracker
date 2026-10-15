@@ -4,8 +4,10 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, LoadingState, Screen, TextField } from '@/components/ui';
+import { ExercisePicker } from '@/components/exercise-picker';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
+import { Exercise } from '@/lib/types';
 
 type EditSet = { key: string; id?: number; weight: string; reps: string };
 type EditExercise = {
@@ -44,7 +46,7 @@ export default function EditWorkoutScreen() {
   const [originalDate, setOriginalDate] = useState('');
   const [exercises, setExercises] = useState<EditExercise[]>([]);
   const [removedIds, setRemovedIds] = useState<number[]>([]);
-
+  const [pickerOpen, setPickerOpen] = useState(false);
   useEffect(() => {
     let active = true;
 
@@ -159,7 +161,31 @@ export default function EditWorkoutScreen() {
       },
     ]);
   }
+   function addExercise(exercise: Exercise) {
+    setPickerOpen(false);
+    setExercises((current) => {
+      const existing = current.find((e) => e.exerciseId === exercise.id);
 
+      // Already in this workout: just add another set to it.
+      if (existing) {
+        return current.map((e) =>
+          e.exerciseId === exercise.id
+            ? { ...e, sets: [...e.sets, { key: newKey(), weight: '', reps: '' }] }
+            : e
+        );
+      }
+
+      return [
+        ...current,
+        {
+          exerciseId: exercise.id,
+          name: exercise.name,
+          muscleGroup: exercise.muscle_group,
+          sets: [{ key: newKey(), weight: '', reps: '' }],
+        },
+      ];
+    });
+  }
   async function deleteWorkout() {
     const { data, error } = await supabase
       .from('workout_sessions')
@@ -353,7 +379,14 @@ export default function EditWorkoutScreen() {
             </Card>
           ))}
 
+                    <Button label="+ ADD EXERCISE" variant="secondary" onPress={() => setPickerOpen(true)} />
           <Button label="SAVE CHANGES" loading={saving} onPress={save} />
+
+          <ExercisePicker
+            visible={pickerOpen}
+            onClose={() => setPickerOpen(false)}
+            onSelect={addExercise}
+          />
         </ScrollView>
       )}
     </Screen>
