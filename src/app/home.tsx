@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProgressCarousel } from '@/components/progress-carousel';
 import { Button, Card, LoadingState, Screen } from '@/components/ui';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { calculateStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
@@ -47,6 +47,7 @@ export default function HomeScreen() {
 
   const streak = calculateStreak(sessions);
   const lastSession = sessions[0];
+  const lastLine = lastWorkoutLine(lastSession);
 
   const insights = useMemo(() => {
     const today = new Date();
@@ -82,13 +83,6 @@ export default function HomeScreen() {
       thisMonth: sessions.filter((s) => s.workout_date.startsWith(monthPrefix)).length,
     };
   }, [sessions]);
-
-  const subtitle = getSubtitle({
-    hasWorkouts: sessions.length > 0,
-    trainedToday: insights.trainedToday,
-    streak,
-    lastDate: lastSession?.workout_date,
-  });
 
   async function onRefresh() {
     setRefreshing(true);
@@ -153,12 +147,12 @@ export default function HomeScreen() {
             progressBackgroundColor={Colors.surfaceElevated}
           />
         }>
-        {/* Greeting */}
+        {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.greeting}>{getGreeting()}</Text>
+            <Text style={styles.date}>{formatToday()}</Text>
             <Text style={styles.name} numberOfLines={1}>
-              {firstName ? `${firstName} 👋` : 'Welcome back 👋'}
+              {firstName ? `Hi, ${firstName}` : 'Dashboard'}
             </Text>
           </View>
           <Pressable
@@ -171,19 +165,13 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {/* Main call to action */}
-        <Card style={styles.hero}>
-          <Text style={styles.heroTitle}>
-            {insights.trainedToday ? 'Back for more?' : 'Ready to train?'}
-          </Text>
-          <Text style={styles.heroSubtitle}>{subtitle}</Text>
-          <Button
-            label={insights.trainedToday ? 'START ANOTHER WORKOUT' : 'START WORKOUT'}
-            loading={startingWorkout}
-            onPress={startWorkout}
-            style={styles.heroButton}
-          />
-        </Card>
+        {/* Main action */}
+        <Button
+          label={insights.trainedToday ? 'START ANOTHER WORKOUT' : 'START WORKOUT'}
+          loading={startingWorkout}
+          onPress={startWorkout}
+        />
+        {lastLine && <Text style={styles.lastLine}>{lastLine}</Text>}
 
         {showSpinner ? (
           <View style={styles.spinner}>
@@ -197,37 +185,37 @@ export default function HomeScreen() {
           </Card>
         ) : (
           <>
-            {/* This week */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>This week</Text>
-              <Card style={styles.weekCard}>
-                <View style={styles.weekRow}>
-                  {insights.week.map((day) => (
-                    <View key={day.key} style={styles.dayColumn}>
-                      <Text style={[styles.dayLabel, day.isToday && styles.dayLabelToday]}>
-                        {day.label}
-                      </Text>
-                      <View
-                        style={[
-                          styles.dayDot,
-                          day.trained && styles.dayDotDone,
-                          day.isToday && !day.trained && styles.dayDotToday,
-                          day.isFuture && styles.dayDotFuture,
-                        ]}>
-                        {day.trained && <Text style={styles.check}>✓</Text>}
-                      </View>
+            {/* Week and stats in one card */}
+            <Card style={styles.summary}>
+              <View style={styles.weekRow}>
+                {insights.week.map((day) => (
+                  <View key={day.key} style={styles.dayColumn}>
+                    <Text style={[styles.dayLabel, day.isToday && styles.dayLabelToday]}>
+                      {day.label}
+                    </Text>
+                    <View
+                      style={[
+                        styles.dayDot,
+                        day.trained && styles.dayDotDone,
+                        day.isToday && !day.trained && styles.dayDotToday,
+                        day.isFuture && styles.dayDotFuture,
+                      ]}>
+                      {day.trained && <Text style={styles.check}>✓</Text>}
                     </View>
-                  ))}
-                </View>
-              </Card>
-            </View>
+                  </View>
+                ))}
+              </View>
 
-            {/* Stats */}
-            <View style={styles.statsRow}>
-              <StatCard value={insights.thisWeek} label="This week" />
-              <StatCard value={streak} label="Day streak" />
-              <StatCard value={insights.thisMonth} label="This month" />
-            </View>
+              <View style={styles.rule} />
+
+              <View style={styles.statsRow}>
+                <Stat value={insights.thisWeek} label="This week" />
+                <View style={styles.verticalRule} />
+                <Stat value={streak} label="Day streak" />
+                <View style={styles.verticalRule} />
+                <Stat value={insights.thisMonth} label="This month" />
+              </View>
+            </Card>
 
             {/* Recent workout */}
             <View style={styles.section}>
@@ -247,11 +235,9 @@ export default function HomeScreen() {
               {lastSession ? (
                 <RecentWorkout session={lastSession} />
               ) : (
-                <Card style={styles.emptyCard}>
-                  <Text style={styles.emptyTitle}>Your journey starts here</Text>
+                <Card>
                   <Text style={styles.emptyText}>
-                    Tap Start Workout above and log your first set. Every workout you save shows
-                    up here.
+                    No workouts yet. Start one above and it will show up here.
                   </Text>
                 </Card>
               )}
@@ -265,12 +251,12 @@ export default function HomeScreen() {
   );
 }
 
-function StatCard({ value, label }: { value: number; label: string }) {
+function Stat({ value, label }: { value: number; label: string }) {
   return (
-    <Card style={styles.statCard}>
+    <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </Card>
+    </View>
   );
 }
 
@@ -323,38 +309,31 @@ function groupByExercise(session: WorkoutSession) {
   return groups;
 }
 
-function getGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
+function lastWorkoutLine(session?: WorkoutSession) {
+  if (!session) return null;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round(
+    (today.getTime() - new Date(session.workout_date + 'T00:00:00').getTime()) / 86400000
+  );
+  const when = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+
+  const muscles = Array.from(
+    new Set(
+      session.workout_sets
+        .map((s) => s.exercise?.muscle_group)
+        .filter((g): g is string => Boolean(g))
+    )
+  ).slice(0, 3);
+
+  return `Last workout ${when}${muscles.length > 0 ? ` · ${muscles.join(', ')}` : ''}`;
 }
 
-function getSubtitle({
-  hasWorkouts,
-  trainedToday,
-  streak,
-  lastDate,
-}: {
-  hasWorkouts: boolean;
-  trainedToday: boolean;
-  streak: number;
-  lastDate?: string;
-}) {
-  if (!hasWorkouts) return "Let's log your first workout. Every rep counts.";
-  if (trainedToday) return 'Great work today. Consistency is what builds strength.';
-  if (streak >= 2) return `${streak}-day streak. Keep it going!`;
-
-  if (lastDate) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const days = Math.round(
-      (today.getTime() - new Date(lastDate + 'T00:00:00').getTime()) / 86400000
-    );
-    if (days === 1) return 'You trained yesterday. Ready for the next one?';
-    if (days > 1) return `Your last workout was ${days} days ago. Time to get back to it.`;
-  }
-  return "Let's make today count.";
+function formatToday() {
+  return new Date()
+    .toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+    .toUpperCase();
 }
 
 function toKey(date: Date) {
@@ -392,9 +371,11 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: Spacing.md,
   },
-  greeting: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.md,
+  date: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+    fontWeight: '700',
+    letterSpacing: 1,
   },
   name: {
     color: Colors.text,
@@ -417,49 +398,17 @@ const styles = StyleSheet.create({
     fontSize: FontSize.lg,
     fontWeight: '800',
   },
-  hero: {
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  heroTitle: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '800',
-  },
-  heroSubtitle: {
-    color: Colors.textSecondary,
+  lastLine: {
+    color: Colors.textMuted,
     fontSize: FontSize.sm,
-    lineHeight: 20,
-  },
-  heroButton: {
+    textAlign: 'center',
     marginTop: Spacing.sm,
   },
   spinner: {
     height: 160,
   },
-  section: {
+  summary: {
     marginTop: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-  },
-  link: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    fontWeight: '600',
-  },
-  weekCard: {
-    paddingVertical: Spacing.md,
   },
   weekRow: {
     flexDirection: 'row',
@@ -503,15 +452,18 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontWeight: '800',
   },
+  rule: {
+    height: 1,
+    backgroundColor: Colors.border,
+    marginVertical: Spacing.md,
+  },
   statsRow: {
     flexDirection: 'row',
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
+    alignItems: 'center',
   },
-  statCard: {
+  stat: {
     flex: 1,
     alignItems: 'center',
-    paddingHorizontal: Spacing.sm,
   },
   statValue: {
     color: Colors.text,
@@ -523,11 +475,35 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     marginTop: Spacing.xs,
   },
+  verticalRule: {
+    width: 1,
+    height: 32,
+    backgroundColor: Colors.border,
+  },
+  section: {
+    marginTop: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    color: Colors.text,
+    fontSize: FontSize.lg,
+    fontWeight: '700',
+  },
+  link: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+  },
   recentTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   recentDate: {
     color: Colors.text,
@@ -555,14 +531,6 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     fontSize: FontSize.xs,
     marginTop: Spacing.sm,
-  },
-  emptyCard: {
-    gap: Spacing.xs,
-  },
-  emptyTitle: {
-    color: Colors.text,
-    fontSize: FontSize.md,
-    fontWeight: '700',
   },
   emptyText: {
     color: Colors.textMuted,
