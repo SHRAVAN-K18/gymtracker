@@ -10,7 +10,7 @@
     "backgroundColor": "#0B0B0B",
     "runtimeVersion": "1.1.0",
     "updates": {
-      "url": "https://u.expo.dev/YOUR-PROJECT-ID"
+      "url": "https://u.expo.dev/c97b6771-4740-4bbf-8811-5c64efb0c782"
     },
     "ios": {
       "icon": "./assets/expo.icon",
@@ -64,7 +64,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "YOUR-PROJECT-ID"
+        "projectId": "c97b6771-4740-4bbf-8811-5c64efb0c782"
       }
     }
   }

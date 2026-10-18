@@ -1,0 +1,432 @@
+import Constants from 'expo-constants';
+
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button, Card, LoadingState, Screen, TextField } from '@/components/ui';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { useProfile } from '@/hooks/use-profile';
+import { useAuth } from '@/lib/auth-context';
+import { supabase } from '@/lib/supabase';
+
+const SUPPORT_EMAIL = 'shravankrishna123123@gmail.com';
+const GOALS = ['Build muscle', 'Lose fat', 'Get stronger', 'Stay active'];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+// Returns null for an empty field, undefined for an invalid one, otherwise the number.
+function parseRange(raw: string, min: number, max: number): number | null | undefined {
+  const text = raw.trim().replace(',', '.');
+  if (text === '') return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < min || value > max) return undefined;
+  return value;
+}
+
+export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const email = session?.user.email ?? '';
+  const { profile, loading, reload } = useProfile();
+
+  const [initialized, setInitialized] = useState(false);
+  const [name, setName] = useState('');
+  const [height, setHeight] = useState('');
+  const [weight, setWeight] = useState('');
+  const [goal, setGoal] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  // Fill the form once, when the profile first arrives.
+  useEffect(() => {
+    if (loading || initialized) return;
+    const metadataName = session?.user.user_metadata?.full_name as string | undefined;
+    setName(profile?.full_name ?? metadataName ?? '');
+    setHeight(profile?.height_cm != null ? String(profile.height_cm) : '');
+    setWeight(profile?.weight_kg != null ? String(profile.weight_kg) : '');
+    setGoal(profile?.goal ?? null);
+    setInitialized(true);
+  }, [loading, initialized, profile, session]);
+
+  const initial = (name || email || 'G').trim().charAt(0).toUpperCase();
+
+  async function pickPhoto() {
+    if (!userId || uploading) return;
+        let ImagePicker: typeof import('expo-image-picker');
+    try {
+      ImagePicker = require('expo-image-picker');
+    } catch {
+      Alert.alert('Update needed', 'Install the latest version of the app to change your photo.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+    });
+    if (result.canceled) return;
+
+    const asset = result.assets[0];
+    setUploading(true);
+
+    try {
+      const response = await fetch(asset.uri);
+      const data = await response.arrayBuffer();
+      if (data.byteLength > MAX_PHOTO_BYTES) {
+        throw new Error('That image is too large. Choose one under 5 MB.');
+      }
+
+      const path = `${userId}/avatar`;
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(path, data, { contentType: asset.mimeType ?? 'image/jpeg', upsert: true });
+      if (uploadError) throw uploadError;
+
+      const { data: publicData } = supabase.storage.from('avatars').getPublicUrl(path);
+      // The version suffix forces the app to show the new photo instead of a cached one.
+      const url = `${publicData.publicUrl}?v=${Date.now()}`;
+
+      const { error: dbError } = await supabase
+        .from('profiles')
+        .upsert({ id: userId, avatar_url: url });
+      if (dbError) throw dbError;
+
+      await reload();
+    } catch (error) {
+      Alert.alert(
+        'Could not update photo',
+        error instanceof Error ? error.message : 'Please try again.'
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function confirmRemovePhoto() {
+    Alert.alert('Remove photo?', 'Your profile will go back to showing your initial.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          if (!userId) return;
+          setUploading(true);
+          await supabase.storage.from('avatars').remove([`${userId}/avatar`]);
+          const { error } = await supabase
+            .from('profiles')
+            .update({ avatar_url: null })
+            .eq('id', userId);
+          setUploading(false);
+
+          if (error) {
+            Alert.alert('Error', error.message);
+            return;
+          }
+          reload();
+        },
+      },
+    ]);
+  }
+
+  async function saveProfile() {
+    if (!userId || saving) return;
+
+    const trimmedName = name.trim().replace(/\s+/g, ' ');
+    if (trimmedName.length < 2 || trimmedName.length > 60) {
+      Alert.alert('Invalid name', 'Your name must be 2 to 60 characters.');
+      return;
+    }
+
+    const heightValue = parseRange(height, 50, 260);
+    if (heightValue === undefined) {
+      Alert.alert('Invalid height', 'Enter your height in cm, between 50 and 260.');
+      return;
+    }
+
+    const weightValue = parseRange(weight, 20, 400);
+    if (weightValue === undefined) {
+      Alert.alert('Invalid weight', 'Enter your weight in kg, between 20 and 400.');
+      return;
+    }
+
+    setSaving(true);
+
+    const { error } = await supabase.from('profiles').upsert({
+      id: userId,
+      full_name: trimmedName,
+      height_cm: heightValue,
+      weight_kg: weightValue,
+      goal,
+    });
+
+    if (!error) {
+      // Keep the name stored on the login account in sync with the profile.
+      await supabase.auth.updateUser({ data: { full_name: trimmedName } });
+    }
+
+    setSaving(false);
+
+    if (error) {
+      Alert.alert('Could not save', error.message);
+      return;
+    }
+
+    setName(trimmedName);
+    reload();
+    Alert.alert('Saved', 'Your profile has been updated.');
+  }
+
+  async function sendEmail(kind: 'support' | 'suggestion') {
+    const subject = kind === 'support' ? 'GymTracker support' : 'GymTracker suggestion';
+    const body =
+      '\n\n---\n' +
+      `App version: ${Constants.expoConfig?.version ?? 'unknown'}\n` +
+      `Platform: ${Platform.OS} ${Platform.Version}\n` +
+      `Account: ${email}`;
+    const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(body)}`;
+
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('No email app found', `You can write to us at ${SUPPORT_EMAIL}`);
+    }
+  }
+
+  function confirmLogout() {
+    Alert.alert('Log out?', 'You will need to log in again to see your workouts.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log out', style: 'destructive', onPress: () => supabase.auth.signOut() },
+    ]);
+  }
+
+  return (
+    <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} hitSlop={12}>
+          <Text style={styles.back}>‹</Text>
+        </Pressable>
+        <Text style={styles.title}>PROFILE</Text>
+      </View>
+
+      {loading || !initialized ? (
+        <LoadingState />
+      ) : (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl, gap: Spacing.md }}>
+          {/* Photo */}
+          <View style={styles.photoBlock}>
+            <Pressable
+              onPress={pickPhoto}
+              disabled={uploading}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile photo">
+              <View style={styles.avatar}>
+                {profile?.avatar_url ? (
+                  <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+                ) : (
+                  <Text style={styles.avatarInitial}>{initial}</Text>
+                )}
+                {uploading && (
+                  <View style={styles.avatarOverlay}>
+                    <Text style={styles.avatarOverlayText}>Uploading...</Text>
+                  </View>
+                )}
+              </View>
+            </Pressable>
+
+            <View style={styles.photoActions}>
+              <Pressable onPress={pickPhoto} disabled={uploading} hitSlop={8}>
+                <Text style={styles.photoLink}>
+                  {profile?.avatar_url ? 'Change photo' : 'Add photo'}
+                </Text>
+              </Pressable>
+              {profile?.avatar_url && (
+                <Pressable onPress={confirmRemovePhoto} disabled={uploading} hitSlop={8}>
+                  <Text style={styles.removeLink}>Remove</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+
+          {/* Details */}
+          <Card style={styles.form}>
+            <Text style={styles.label}>NAME</Text>
+            <TextField
+              value={name}
+              onChangeText={setName}
+              placeholder="Your name"
+              maxLength={60}
+              autoCapitalize="words"
+            />
+
+            <Text style={styles.label}>EMAIL</Text>
+            <View style={styles.readOnly}>
+              <Text style={styles.readOnlyText}>{email}</Text>
+            </View>
+
+            <View style={styles.twoColumns}>
+              <View style={styles.column}>
+                <Text style={styles.label}>HEIGHT (CM)</Text>
+                <TextField
+                  value={height}
+                  onChangeText={setHeight}
+                  placeholder="175"
+                  keyboardType="decimal-pad"
+                  maxLength={5}
+                />
+              </View>
+              <View style={styles.column}>
+                <Text style={styles.label}>WEIGHT (KG)</Text>
+                <TextField
+                  value={weight}
+                  onChangeText={setWeight}
+                  placeholder="70"
+                  keyboardType="decimal-pad"
+                  maxLength={5}
+                />
+              </View>
+            </View>
+
+            <Text style={styles.label}>GOAL</Text>
+            <View style={styles.chips}>
+              {GOALS.map((item) => (
+                <Pressable
+                  key={item}
+                  onPress={() => setGoal(goal === item ? null : item)}
+                  style={[styles.chip, goal === item && styles.chipActive]}>
+                  <Text style={[styles.chipText, goal === item && styles.chipTextActive]}>
+                    {item}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <Button label="SAVE CHANGES" loading={saving} onPress={saveProfile} />
+          </Card>
+
+          {/* Support */}
+          <Text style={styles.sectionTitle}>Help and feedback</Text>
+          <Card style={styles.supportCard}>
+            <Pressable style={styles.supportRow} onPress={() => sendEmail('support')}>
+              <View style={styles.supportText}>
+                <Text style={styles.supportTitle}>Contact support</Text>
+                <Text style={styles.supportHint}>Something not working? Tell us.</Text>
+              </View>
+              <Text style={styles.arrow}>›</Text>
+            </Pressable>
+            <View style={styles.rule} />
+            <Pressable style={styles.supportRow} onPress={() => sendEmail('suggestion')}>
+              <View style={styles.supportText}>
+                <Text style={styles.supportTitle}>Send a suggestion</Text>
+                <Text style={styles.supportHint}>Ideas for new features are welcome.</Text>
+              </View>
+              <Text style={styles.arrow}>›</Text>
+            </Pressable>
+          </Card>
+
+          <Button label="LOG OUT" variant="secondary" onPress={confirmLogout} />
+
+          <Text style={styles.version}>
+            GymTracker v{Constants.expoConfig?.version ?? '1.0.0'}
+          </Text>
+        </ScrollView>
+      )}
+    </Screen>
+  );
+}
+
+const AVATAR = 104;
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
+  back: { color: Colors.text, fontSize: 34, marginRight: Spacing.sm },
+  title: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
+  photoBlock: { alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm },
+  avatar: {
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImage: { width: AVATAR, height: AVATAR },
+  avatarInitial: { color: Colors.text, fontSize: 40, fontWeight: '800' },
+    avatarOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarOverlayText: { color: Colors.text, fontSize: FontSize.xs, fontWeight: '700' },
+  photoActions: { flexDirection: 'row', gap: Spacing.lg },
+  photoLink: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '700' },
+  removeLink: { color: Colors.danger, fontSize: FontSize.sm, fontWeight: '600' },
+  form: { gap: Spacing.sm },
+  label: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+    fontWeight: '700',
+    marginTop: Spacing.xs,
+  },
+  readOnly: {
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    padding: 16,
+  },
+  readOnlyText: { color: Colors.textSecondary, fontSize: FontSize.md },
+  twoColumns: { flexDirection: 'row', gap: Spacing.sm },
+  column: { flex: 1, gap: Spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
+  chip: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  chipActive: { backgroundColor: Colors.accent, borderColor: Colors.accent },
+  chipText: { color: Colors.textSecondary, fontSize: FontSize.sm },
+  chipTextActive: { color: Colors.accentText, fontWeight: '700' },
+  sectionTitle: {
+    color: Colors.text,
+    fontSize: FontSize.lg,
+    fontWeight: '700',
+    marginTop: Spacing.sm,
+  },
+  supportCard: { paddingVertical: Spacing.xs },
+  supportRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.md },
+  supportText: { flex: 1 },
+  supportTitle: { color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },
+  supportHint: { color: Colors.textMuted, fontSize: FontSize.xs, marginTop: 2 },
+  arrow: { color: Colors.textSecondary, fontSize: 24 },
+  rule: { height: 1, backgroundColor: Colors.border },
+  version: { color: Colors.textMuted, fontSize: FontSize.xs, textAlign: 'center' },
+});

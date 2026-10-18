@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { useAppUpdates } from '@/lib/use-app-updates';
-
+import { ApkUpdateGate } from '@/components/apk-update-gate';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { handleAuthDeepLink } from '@/lib/auth-deep-link';
 import { Colors } from '@/constants/theme';
@@ -25,6 +25,7 @@ function useAuthDeepLinks() {
 
 function RouteGuard({ children }: { children: React.ReactNode }) {
   const { session, initializing } = useAuth();
+  
   const segments = useSegments();
   const router = useRouter();
 
@@ -60,6 +61,7 @@ export default function RootLayout() {
     <AuthProvider>
       <StatusBar style="light" />
       <RouteGuard>
+        <ApkUpdateGate />
         <Stack
           screenOptions={{
             headerShown: false,
