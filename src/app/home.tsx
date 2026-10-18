@@ -2,6 +2,7 @@ import { Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProgressCarousel } from '@/components/progress-carousel';
 import { Button, Card, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { useProfile } from '@/hooks/use-profile';
 import { calculateStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
@@ -25,12 +27,13 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const { sessions, loading, error, reload } = useWorkoutHistory(60);
+  const { profile, reload: reloadProfile } = useProfile();
 
   const [startingWorkout, setStartingWorkout] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const firstFocus = useRef(true);
 
-  // Refresh when coming back to this screen (skip the initial focus, the hook already loads).
+  // Refresh when coming back to this screen (skip the initial focus, the hooks already load).
   useFocusEffect(
     useCallback(() => {
       if (firstFocus.current) {
@@ -38,10 +41,13 @@ export default function HomeScreen() {
         return;
       }
       reload();
-    }, [reload])
+      reloadProfile();
+    }, [reload, reloadProfile])
   );
 
-  const fullName = (session?.user.user_metadata?.full_name as string | undefined)?.trim();
+  const fullName =
+    profile?.full_name?.trim() ||
+    (session?.user.user_metadata?.full_name as string | undefined)?.trim();
   const firstName = fullName ? fullName.split(' ')[0] : '';
   const initial = (fullName || session?.user.email || 'G').charAt(0).toUpperCase();
 
@@ -86,7 +92,7 @@ export default function HomeScreen() {
 
   async function onRefresh() {
     setRefreshing(true);
-    await reload();
+    await Promise.all([reload(), reloadProfile()]);
     setRefreshing(false);
   }
 
@@ -121,14 +127,18 @@ export default function HomeScreen() {
     router.push({ pathname: '/exercises', params: { sessionId: newSession.id.toString() } });
   }
 
-  function confirmLogout() {
-    Alert.alert('Log out?', 'You will need to log in again to see your workouts.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: () => supabase.auth.signOut() },
-    ]);
-  }
-
   const showSpinner = loading && sessions.length === 0;
+
+  const startBlock = (
+    <View style={styles.startBlock}>
+      <Button
+        label={insights.trainedToday ? 'START ANOTHER WORKOUT' : 'START WORKOUT'}
+        loading={startingWorkout}
+        onPress={startWorkout}
+      />
+      {lastLine && <Text style={styles.lastLine}>{lastLine}</Text>}
+    </View>
+  );
 
   return (
     <Screen>
@@ -157,36 +167,38 @@ export default function HomeScreen() {
           </View>
           <Pressable
             style={styles.avatar}
-            onPress={confirmLogout}
+            onPress={() => router.push('/profile' as Href)}
             accessibilityRole="button"
-            accessibilityLabel="Account menu. Double tap to log out."
+            accessibilityLabel="Open your profile"
             hitSlop={8}>
-            <Text style={styles.avatarText}>{initial}</Text>
+            {profile?.avatar_url ? (
+              <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+            ) : (
+              <Text style={styles.avatarText}>{initial}</Text>
+            )}
           </Pressable>
         </View>
 
-        {/* Main action */}
-        <Button
-          label={insights.trainedToday ? 'START ANOTHER WORKOUT' : 'START WORKOUT'}
-          loading={startingWorkout}
-          onPress={startWorkout}
-        />
-        {lastLine && <Text style={styles.lastLine}>{lastLine}</Text>}
-
         {showSpinner ? (
-          <View style={styles.spinner}>
-            <LoadingState />
-          </View>
+          <>
+            <View style={styles.spinner}>
+              <LoadingState />
+            </View>
+            {startBlock}
+          </>
         ) : error && sessions.length === 0 ? (
-          <Card style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Couldn't load your workouts</Text>
-            <Text style={styles.errorText}>Check your connection and try again.</Text>
-            <Button label="TRY AGAIN" variant="secondary" onPress={reload} />
-          </Card>
+          <>
+            <Card style={styles.errorCard}>
+              <Text style={styles.errorTitle}>Couldn't load your workouts</Text>
+              <Text style={styles.errorText}>Check your connection and try again.</Text>
+              <Button label="TRY AGAIN" variant="secondary" onPress={reload} />
+            </Card>
+            {startBlock}
+          </>
         ) : (
           <>
             {/* Week and stats in one card */}
-            <Card style={styles.summary}>
+            <Card>
               <View style={styles.weekRow}>
                 {insights.week.map((day) => (
                   <View key={day.key} style={styles.dayColumn}>
@@ -217,6 +229,9 @@ export default function HomeScreen() {
               </View>
             </Card>
 
+            {/* Start workout, directly below the week card */}
+            {startBlock}
+
             {/* Recent workout */}
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
@@ -237,7 +252,7 @@ export default function HomeScreen() {
               ) : (
                 <Card>
                   <Text style={styles.emptyText}>
-                    No workouts yet. Start one above and it will show up here.
+                    No workouts yet. Start one with the button above and it will show up here.
                   </Text>
                 </Card>
               )}
@@ -392,11 +407,19 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: 44,
+    height: 44,
   },
   avatarText: {
     color: Colors.text,
     fontSize: FontSize.lg,
     fontWeight: '800',
+  },
+  startBlock: {
+    marginTop: Spacing.md,
   },
   lastLine: {
     color: Colors.textMuted,
@@ -406,9 +429,6 @@ const styles = StyleSheet.create({
   },
   spinner: {
     height: 160,
-  },
-  summary: {
-    marginTop: Spacing.lg,
   },
   weekRow: {
     flexDirection: 'row',
@@ -538,7 +558,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   errorCard: {
-    marginTop: Spacing.lg,
     gap: Spacing.sm,
   },
   errorTitle: {
