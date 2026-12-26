@@ -307,3 +307,17 @@ create policy "Users manage exercises in their own templates"
     where t.id = workout_template_exercises.template_id and t.user_id = (select auth.uid())
   ));
 grant select, insert, update, delete on public.workout_template_exercises to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Security advisor fixes
+-- ---------------------------------------------------------------------------
+-- Pin search_path on the progress functions (they fully qualify every table).
+alter function public.best_e1rm(bigint) set search_path = '';
+alter function public.exercise_progress(bigint) set search_path = '';
+alter function public.personal_records() set search_path = '';
+alter function public.progress_overview() set search_path = '';
+alter function public.session_prs(bigint) set search_path = '';
+
+-- handle_new_user only runs as the signup trigger; block calling it via /rest/v1/rpc.
+-- Triggers don't check EXECUTE when they fire, so signups keep working.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
