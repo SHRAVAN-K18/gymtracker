@@ -117,6 +117,15 @@ function update() {
     }
   }
 
+  // With --environment, EAS ignores .env, so pass the public values in ourselves.
+  // Without them the bundle has no Supabase URL/key and crashes on launch.
+  loadEnv();
+  for (const name of ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY']) {
+    if (!process.env[name]) fail(`${name} is missing from .env. Refusing to publish a broken update.`);
+  }
+  // Keep the secret key out of the bundler's environment entirely.
+  delete process.env.SUPABASE_SECRET_KEY;
+
   commitAndPush(message);
   run(`eas update --channel ${CHANNEL} --environment ${CHANNEL} --platform android --message ${quoted}`);
   console.log('\n✅ Update published. Users get it the next time they open the app.');
