@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, LoadingState, Screen } from '@/components/ui';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
 import { useTemplates } from '@/hooks/use-templates';
 import { calculateStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
@@ -77,6 +77,7 @@ export default function HomeScreen() {
       return {
         key,
         label: DAY_LABELS[i],
+        date: day.getDate(),
         isToday: key === todayKey,
         isFuture: key > todayKey,
         trained: trained.has(key),
@@ -208,18 +209,31 @@ export default function HomeScreen() {
             <Card>
               <View style={styles.weekRow}>
                 {insights.week.map((day) => (
-                  <View key={day.key} style={styles.dayColumn}>
+                  <View
+                    key={day.key}
+                    style={styles.dayColumn}
+                    accessible
+                    accessibilityLabel={`${day.label} ${day.date}${day.trained ? ', trained' : ''}${
+                      day.isToday ? ', today' : ''
+                    }`}>
                     <Text style={[styles.dayLabel, day.isToday && styles.dayLabelToday]}>
                       {day.label}
                     </Text>
                     <View
                       style={[
-                        styles.dayDot,
-                        day.trained && styles.dayDotDone,
-                        day.isToday && !day.trained && styles.dayDotToday,
-                        day.isFuture && styles.dayDotFuture,
+                        styles.dayTile,
+                        day.trained && styles.dayTileTrained,
+                        day.isToday && !day.trained && styles.dayTileToday,
+                        day.isFuture && styles.dayTileFuture,
                       ]}>
-                      {day.trained && <Text style={styles.check}>✓</Text>}
+                      <Text
+                        style={[
+                          styles.dayDate,
+                          day.trained && styles.dayDateTrained,
+                          day.isToday && !day.trained && styles.dayDateToday,
+                        ]}>
+                        {day.date}
+                      </Text>
                     </View>
                   </View>
                 ))}
@@ -395,7 +409,7 @@ function formatDate(dateStr: string) {
   return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-const DOT = 28;
+const TILE = 36;
 
 const styles = StyleSheet.create({
   content: {
@@ -457,41 +471,52 @@ const styles = StyleSheet.create({
   },
   dayColumn: {
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 6,
     flex: 1,
   },
   dayLabel: {
     color: Colors.textMuted,
     fontSize: FontSize.xs,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   dayLabelToday: {
     color: Colors.text,
+    fontWeight: '800',
   },
-  dayDot: {
-    width: DOT,
-    height: DOT,
-    borderRadius: DOT / 2,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  // A rounded date tile: solid white once you've trained that day.
+  dayTile: {
+    width: TILE,
+    height: TILE + 6,
+    borderRadius: Radius.sm + 2,
+    backgroundColor: Colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayDotDone: {
+  dayTileTrained: {
     backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
   },
-  dayDotToday: {
+  dayTileToday: {
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
     borderColor: Colors.text,
-    borderWidth: 2,
   },
-  dayDotFuture: {
-    opacity: 0.35,
+  dayTileFuture: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  check: {
+  dayDate: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.md,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  dayDateTrained: {
     color: Colors.accentText,
-    fontSize: FontSize.sm,
     fontWeight: '800',
+  },
+  dayDateToday: {
+    color: Colors.text,
   },
   rule: {
     height: 1,
