@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, LoadingState, Screen, TextField } from '@/components/ui';
+import { Button, Card, Header, LoadingState, Screen, TextField } from '@/components/ui';
 import { ExercisePicker } from '@/components/exercise-picker';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
@@ -307,12 +307,7 @@ export default function EditWorkoutScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.title}>EDIT WORKOUT</Text>
-      </View>
+      <Header title="EDIT WORKOUT" />
 
       {loading ? (
         <LoadingState />
@@ -322,7 +317,7 @@ export default function EditWorkoutScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl, gap: Spacing.md }}>
           <View style={styles.dateBlock}>
-            <Text style={styles.label}>DATE (YYYY-MM-DD)</Text>
+            <Text style={styles.label}>DATE</Text>
             <TextField
               value={date}
               onChangeText={setDate}
@@ -379,7 +374,7 @@ export default function EditWorkoutScreen() {
             </Card>
           ))}
 
-                    <Button label="+ ADD EXERCISE" variant="secondary" onPress={() => setPickerOpen(true)} />
+          <Button label="+ ADD EXERCISE" variant="secondary" onPress={() => setPickerOpen(true)} />
           <Button label="SAVE CHANGES" loading={saving} onPress={save} />
 
           <ExercisePicker
@@ -394,21 +389,6 @@ export default function EditWorkoutScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
-  back: {
-    color: Colors.text,
-    fontSize: 34,
-    marginRight: Spacing.sm,
-  },
-  title: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '800',
-  },
   dateBlock: {
     gap: Spacing.xs,
   },

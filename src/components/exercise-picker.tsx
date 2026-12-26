@@ -66,7 +66,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
         </View>
 
         <TextField
-          placeholder="Search exercises or muscle group..."
+          placeholder="Search"
           value={search}
           onChangeText={setSearch}
           style={styles.search}
@@ -89,7 +89,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
                     {item.created_by ? ' · Custom' : ''}
                   </Text>
                 </View>
-                <Text style={styles.arrow}>＋</Text>
+                <Text style={styles.arrow}>+</Text>
               </Pressable>
             )}
             ListEmptyComponent={<EmptyState label="No exercises found." />}

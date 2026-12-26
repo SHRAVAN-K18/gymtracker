@@ -12,14 +12,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ProgressCarousel } from '@/components/progress-carousel';
 import { Button, Card, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
+import { useTemplates } from '@/hooks/use-templates';
 import { calculateStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
 import { useAuth } from '@/lib/auth-context';
+import { toKey } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
-import { WorkoutSession } from '@/lib/types';
+import { Template, WorkoutSession } from '@/lib/types';
 
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -28,8 +29,10 @@ export default function HomeScreen() {
   const { session } = useAuth();
   const { sessions, loading, error, reload } = useWorkoutHistory(60);
   const { profile, reload: reloadProfile } = useProfile();
+  const { templates, reload: reloadTemplates } = useTemplates();
 
-  const [startingWorkout, setStartingWorkout] = useState(false);
+  // Which button is starting a workout: 'blank', a template id, or null.
+  const [starting, setStarting] = useState<'blank' | number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const firstFocus = useRef(true);
 
@@ -42,7 +45,8 @@ export default function HomeScreen() {
       }
       reload();
       reloadProfile();
-    }, [reload, reloadProfile])
+      reloadTemplates();
+    }, [reload, reloadProfile, reloadTemplates])
   );
 
   const fullName =
@@ -53,7 +57,6 @@ export default function HomeScreen() {
 
   const streak = calculateStreak(sessions);
   const lastSession = sessions[0];
-  const lastLine = lastWorkoutLine(lastSession);
 
   const insights = useMemo(() => {
     const today = new Date();
@@ -92,20 +95,20 @@ export default function HomeScreen() {
 
   async function onRefresh() {
     setRefreshing(true);
-    await Promise.all([reload(), reloadProfile()]);
+    await Promise.all([reload(), reloadProfile(), reloadTemplates()]);
     setRefreshing(false);
   }
 
-  async function startWorkout() {
-    if (startingWorkout) return;
-    setStartingWorkout(true);
+  async function startWorkout(template?: Template) {
+    if (starting !== null) return;
+    setStarting(template ? template.id : 'blank');
 
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
     if (!user) {
-      setStartingWorkout(false);
+      setStarting(null);
       Alert.alert('Not logged in', 'Please log in again.');
       return;
     }
@@ -117,14 +120,20 @@ export default function HomeScreen() {
       .select('id')
       .single();
 
-    setStartingWorkout(false);
+    setStarting(null);
 
     if (insertError || !newSession) {
       Alert.alert('Error', insertError?.message ?? 'Could not start a workout.');
       return;
     }
 
-    router.push({ pathname: '/exercises', params: { sessionId: newSession.id.toString() } });
+    router.push({
+      pathname: '/exercises',
+      params: {
+        sessionId: newSession.id.toString(),
+        ...(template ? { templateId: template.id.toString() } : {}),
+      },
+    });
   }
 
   const showSpinner = loading && sessions.length === 0;
@@ -133,10 +142,9 @@ export default function HomeScreen() {
     <View style={styles.startBlock}>
       <Button
         label={insights.trainedToday ? 'START ANOTHER WORKOUT' : 'START WORKOUT'}
-        loading={startingWorkout}
-        onPress={startWorkout}
+        loading={starting === 'blank'}
+        onPress={() => startWorkout()}
       />
-      {lastLine && <Text style={styles.lastLine}>{lastLine}</Text>}
     </View>
   );
 
@@ -145,7 +153,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.xxl },
+          { paddingTop: insets.top + Spacing.lg, paddingBottom: Spacing.xl },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -197,7 +205,6 @@ export default function HomeScreen() {
           </>
         ) : (
           <>
-            {/* Week and stats in one card */}
             <Card>
               <View style={styles.weekRow}>
                 {insights.week.map((day) => (
@@ -229,8 +236,59 @@ export default function HomeScreen() {
               </View>
             </Card>
 
-            {/* Start workout, directly below the week card */}
             {startBlock}
+
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Templates</Text>
+                <Pressable
+                  onPress={() => router.push('/template-edit' as Href)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Create a template">
+                  <Text style={styles.link}>+ New</Text>
+                </Pressable>
+              </View>
+
+              {templates.length === 0 ? (
+                <Text style={styles.emptyText}>
+                  Save a routine you repeat, like Push Day, and start it in one tap.
+                </Text>
+              ) : (
+                <Card style={styles.templateCard}>
+                  {templates.map((template, index) => (
+                    <View key={template.id}>
+                      {index > 0 && <View style={styles.rowRule} />}
+                      <View style={styles.templateRow}>
+                        <Pressable
+                          style={styles.templateText}
+                          onPress={() =>
+                            router.push(`/template-edit?templateId=${template.id}` as Href)
+                          }
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit ${template.name}`}>
+                          <Text style={styles.templateName} numberOfLines={1}>
+                            {template.name}
+                          </Text>
+                          <Text style={styles.templateMeta} numberOfLines={1}>
+                            {template.exercises.length === 0
+                              ? 'No exercises'
+                              : template.exercises.map((e) => e.name).join(', ')}
+                          </Text>
+                        </Pressable>
+                        <Button
+                          label="START"
+                          variant="secondary"
+                          style={styles.templateStart}
+                          loading={starting === template.id}
+                          onPress={() => startWorkout(template)}
+                        />
+                      </View>
+                    </View>
+                  ))}
+                </Card>
+              )}
+            </View>
 
             {/* Recent workout */}
             <View style={styles.section}>
@@ -251,14 +309,10 @@ export default function HomeScreen() {
                 <RecentWorkout session={lastSession} />
               ) : (
                 <Card>
-                  <Text style={styles.emptyText}>
-                    No workouts yet. Start one with the button above and it will show up here.
-                  </Text>
+                  <Text style={styles.emptyText}>No workouts yet.</Text>
                 </Card>
               )}
             </View>
-
-            <ProgressCarousel />
           </>
         )}
       </ScrollView>
@@ -324,37 +378,10 @@ function groupByExercise(session: WorkoutSession) {
   return groups;
 }
 
-function lastWorkoutLine(session?: WorkoutSession) {
-  if (!session) return null;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const days = Math.round(
-    (today.getTime() - new Date(session.workout_date + 'T00:00:00').getTime()) / 86400000
-  );
-  const when = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
-
-  const muscles = Array.from(
-    new Set(
-      session.workout_sets
-        .map((s) => s.exercise?.muscle_group)
-        .filter((g): g is string => Boolean(g))
-    )
-  ).slice(0, 3);
-
-  return `Last workout ${when}${muscles.length > 0 ? ` · ${muscles.join(', ')}` : ''}`;
-}
-
 function formatToday() {
   return new Date()
     .toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
     .toUpperCase();
-}
-
-function toKey(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 function formatDate(dateStr: string) {
@@ -420,12 +447,6 @@ const styles = StyleSheet.create({
   },
   startBlock: {
     marginTop: Spacing.md,
-  },
-  lastLine: {
-    color: Colors.textMuted,
-    fontSize: FontSize.sm,
-    textAlign: 'center',
-    marginTop: Spacing.sm,
   },
   spinner: {
     height: 160,
@@ -551,6 +572,36 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     fontSize: FontSize.xs,
     marginTop: Spacing.sm,
+  },
+  templateCard: {
+    paddingVertical: Spacing.xs,
+  },
+  templateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+  },
+  templateText: {
+    flex: 1,
+    paddingRight: Spacing.md,
+  },
+  templateName: {
+    color: Colors.text,
+    fontSize: FontSize.md,
+    fontWeight: '600',
+  },
+  templateMeta: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+    marginTop: 2,
+  },
+  templateStart: {
+    paddingVertical: 8,
+    paddingHorizontal: Spacing.md,
+  },
+  rowRule: {
+    height: 1,
+    backgroundColor: Colors.border,
   },
   emptyText: {
     color: Colors.textMuted,

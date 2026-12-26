@@ -3,13 +3,12 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SlideContent } from '@/components/progress-carousel';
+import { BodyWeightCard } from '@/components/body-weight-card';
+import { ExerciseGraph } from '@/components/exercise-graph';
 import { SwipeCarousel } from '@/components/swipe-carousel';
-import { EmptyState, LoadingState, Screen } from '@/components/ui';
+import { EmptyState, Header, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { Group, loadGroups } from '@/lib/progress-data';
-
-const noop = () => {};
 
 export default function ProgressScreen() {
   const insets = useSafeAreaInsets();
@@ -43,38 +42,33 @@ export default function ProgressScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.title}>PROGRESS</Text>
-      </View>
+      <Header title="Progress" back={false} />
 
-      {!loaded ? (
-        <LoadingState />
-      ) : error ? (
-        <EmptyState label={`Could not load progress: ${error}`} />
-      ) : groups.length === 0 ? (
-        <EmptyState label="Log the same exercise on a few days and its graph will show up here." />
-      ) : (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl, gap: Spacing.md }}>
-          <Text style={styles.hint}>
-            Swipe a graph for the next exercise. Tap a graph to open it, or tap a muscle group to
-            see all its exercises.
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: Spacing.xl, gap: Spacing.md }}>
+        <BodyWeightCard />
+
+        <Text style={styles.sectionTitle}>Lifts</Text>
+        {!loaded ? (
+          <View style={styles.loading}>
+            <LoadingState />
+          </View>
+        ) : error ? (
+          <EmptyState label={`Could not load progress: ${error}`} />
+        ) : groups.length === 0 ? (
+          <Text style={styles.emptyText}>
+            Log the same exercise on a few different days to see its graph here.
           </Text>
-
-          {groups.map((group, index) => (
-            <GroupCard key={group.muscleGroup} group={group} order={index} />
-          ))}
-        </ScrollView>
-      )}
+        ) : (
+          groups.map((group) => <GroupCard key={group.muscleGroup} group={group} />)
+        )}
+      </ScrollView>
     </Screen>
   );
 }
 
-function GroupCard({ group, order }: { group: Group; order: number }) {
+function GroupCard({ group }: { group: Group }) {
   const { slides } = group;
   const count = slides.length;
   const totalPrs = slides.reduce((sum, s) => sum + s.prs, 0);
@@ -102,27 +96,20 @@ function GroupCard({ group, order }: { group: Group; order: number }) {
             {totalPrs === 1 ? 'PR' : 'PRs'}
           </Text>
         </View>
-        <Text style={styles.open}>All exercises ›</Text>
+        <Text style={styles.open}>All ›</Text>
       </Pressable>
 
       <SwipeCarousel
         count={count}
-        // Slightly different timing per card so they don't all switch at the same instant.
-        intervalMs={4500 + order * 400}
         onPressItem={openExercise}
         renderItem={(i, width) => {
           const slide = slides[i];
           return (
             <View>
-              <SlideContent
-                slide={slide}
-                chartWidth={width}
-                onLayoutWidth={noop}
-                showMuscle={false}
-              />
+              <ExerciseGraph slide={slide} chartWidth={width} showMuscle={false} />
               {slide.bestWeight > 0 && (
                 <Text style={styles.recordLine}>
-                  🏆 Best set {slide.bestWeight} kg × {slide.bestReps}
+                  Best set {slide.bestWeight} kg × {slide.bestReps}
                   {slide.prs > 0 ? ` · ${slide.prs} ${slide.prs === 1 ? 'PR' : 'PRs'}` : ''}
                 </Text>
               )}
@@ -135,15 +122,14 @@ function GroupCard({ group, order }: { group: Group; order: number }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
-  back: { color: Colors.text, fontSize: 34, marginRight: Spacing.sm },
-  title: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
-  hint: { color: Colors.textMuted, fontSize: FontSize.xs },
+  loading: { height: 160 },
+  sectionTitle: { color: Colors.text, fontSize: FontSize.lg, fontWeight: '700', marginTop: Spacing.sm },
+  emptyText: { color: Colors.textMuted, fontSize: FontSize.sm, lineHeight: 20 },
   card: {
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md,
     padding: Spacing.md,
   },
   topRow: {
@@ -159,6 +145,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   groupMeta: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
-  open: { color: Colors.text, fontSize: FontSize.xs, fontWeight: '700' },
+  open: { color: Colors.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
   recordLine: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: Spacing.sm },
 });

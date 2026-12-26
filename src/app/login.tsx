@@ -51,7 +51,7 @@ export default function LoginScreen() {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Text style={styles.title}>WELCOME BACK</Text>
+        <Text style={styles.title}>LOG IN</Text>
 
         <View style={styles.form}>
           <TextField

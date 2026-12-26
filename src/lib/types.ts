@@ -22,3 +22,15 @@ export type WorkoutSession = {
   created_at: string;
   workout_sets: WorkoutSet[];
 };
+
+export type Template = {
+  id: number;
+  name: string;
+  exercises: Pick<Exercise, 'id' | 'name' | 'muscle_group'>[];
+};
+
+export type BodyWeight = {
+  id: number;
+  log_date: string;
+  weight_kg: number;
+};

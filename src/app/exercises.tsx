@@ -1,14 +1,14 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, EmptyState, LoadingState, Screen, TextField } from '@/components/ui';
+import { Button, Card, EmptyState, Header, LoadingState, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
-import { Exercise } from '@/lib/types';
-
+import { loadTemplate } from '@/hooks/use-templates';
+import { Exercise, Template } from '@/lib/types';
 import { FinishDialog, FinishSummary, PrResult } from '@/components/finish-dialog';
 
 const MUSCLE_GROUPS = [
@@ -20,13 +20,19 @@ export default function ExercisesScreen() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const userId = session?.user.id;
-  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
+  const { sessionId, templateId } = useLocalSearchParams<{
+    sessionId: string;
+    templateId?: string;
+  }>();
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [finishing, setFinishing] = useState(false);
   const [summary, setSummary] = useState<FinishSummary | null>(null);
+  const [template, setTemplate] = useState<Template | null>(null);
+  // Exercises that already have sets in this workout.
+  const [doneIds, setDoneIds] = useState<Set<number>>(new Set());
 
   const [showForm, setShowForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -36,6 +42,28 @@ export default function ExercisesScreen() {
   useEffect(() => {
     loadExercises();
   }, []);
+
+  useEffect(() => {
+    if (templateId) loadTemplate(Number(templateId)).then(setTemplate);
+  }, [templateId]);
+
+  // Refresh the ✓ marks whenever we come back from logging an exercise.
+  useFocusEffect(
+    useCallback(() => {
+      if (!sessionId) return;
+      let active = true;
+      supabase
+        .from('workout_sets')
+        .select('exercise_id')
+        .eq('session_id', Number(sessionId))
+        .then(({ data }) => {
+          if (active) setDoneIds(new Set((data ?? []).map((row) => Number(row.exercise_id))));
+        });
+      return () => {
+        active = false;
+      };
+    }, [sessionId])
+  );
 
   async function loadExercises() {
     setLoading(true);
@@ -58,7 +86,7 @@ export default function ExercisesScreen() {
     );
   }, [search, exercises]);
 
-  function selectExercise(exercise: Exercise) {
+  function selectExercise(exercise: Pick<Exercise, 'id' | 'name' | 'muscle_group'>) {
     router.push({
       pathname: '/log-exercise',
       params: {
@@ -144,7 +172,7 @@ export default function ExercisesScreen() {
       },
     ]);
   }
-    async function finishWorkout() {
+  async function finishWorkout() {
     if (finishing) return;
 
     if (!sessionId) {
@@ -159,7 +187,7 @@ export default function ExercisesScreen() {
       .select('exercise_id, weight, reps')
       .eq('session_id', Number(sessionId));
 
-    // Nothing logged (or couldn't read it): skip the celebration.
+    // Nothing logged (or couldn't read it): skip the summary.
     if (setsError || !setRows || setRows.length === 0) {
       setFinishing(false);
       router.replace('/home');
@@ -189,33 +217,21 @@ export default function ExercisesScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.title}>ADD EXERCISE</Text>
-      </View>
-
-      <TextField
-        placeholder="Search exercises or muscle group..."
-        value={search}
-        onChangeText={setSearch}
-        style={styles.search}
+      <Header
+        title="ADD EXERCISE"
+        right={
+          <Pressable
+            onPress={() => setShowForm((v) => !v)}
+            hitSlop={10}
+            accessibilityRole="button">
+            <Text style={styles.newButton}>{showForm ? 'Cancel' : '+ New'}</Text>
+          </Pressable>
+        }
       />
 
-      <Pressable style={[styles.exercise, styles.customRow]} onPress={() => setShowForm((v) => !v)}>
-        <View style={styles.exerciseText}>
-          <Text style={styles.exerciseName}>
-            {showForm ? 'Close' : 'Create custom exercise'}
-          </Text>
-          <Text style={styles.muscle}>Private to your account</Text>
-        </View>
-        <Text style={styles.plus}>{showForm ? '×' : '+'}</Text>
-      </Pressable>
-
-      {showForm && (
+      {showForm ? (
         <Card style={styles.form}>
-          <Text style={styles.label}>NEW CUSTOM EXERCISE</Text>
+          <Text style={styles.label}>NAME</Text>
           <TextField
             placeholder="Exercise name"
             value={newName}
@@ -238,8 +254,15 @@ export default function ExercisesScreen() {
             ))}
           </View>
 
-          <Button label="SAVE & START LOGGING" loading={saving} onPress={createExercise} />
+          <Button label="SAVE" loading={saving} onPress={createExercise} />
         </Card>
+      ) : (
+        <TextField
+          placeholder="Search"
+          value={search}
+          onChangeText={setSearch}
+          style={styles.search}
+        />
       )}
 
       {loading ? (
@@ -251,12 +274,39 @@ export default function ExercisesScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: Spacing.lg }}
+          ListHeaderComponent={
+            template && !search.trim() ? (
+              <View>
+                <Text style={[styles.label, styles.listLabel]}>{template.name.toUpperCase()}</Text>
+                {template.exercises.map((exercise) => {
+                  const done = doneIds.has(exercise.id);
+                  return (
+                    <Pressable
+                      key={exercise.id}
+                      style={[styles.exercise, done && styles.exerciseDone]}
+                      onPress={() => selectExercise(exercise)}>
+                      <View style={styles.exerciseText}>
+                        <Text style={styles.exerciseName}>{exercise.name}</Text>
+                        <Text style={styles.muscle}>{exercise.muscle_group}</Text>
+                      </View>
+                      <Text style={done ? styles.check : styles.arrow}>{done ? '✓' : '›'}</Text>
+                    </Pressable>
+                  );
+                })}
+                <Text style={[styles.label, styles.listLabel, styles.allLabel]}>ALL EXERCISES</Text>
+              </View>
+            ) : null
+          }
           renderItem={({ item }) => {
             const isCustom = item.created_by !== null;
+            const done = doneIds.has(item.id);
             return (
               <Pressable style={styles.exercise} onPress={() => selectExercise(item)}>
                 <View style={styles.exerciseText}>
-                  <Text style={styles.exerciseName}>{item.name}</Text>
+                  <Text style={styles.exerciseName}>
+                    {item.name}
+                    {done && <Text style={styles.check}>  ✓</Text>}
+                  </Text>
                   <Text style={styles.muscle}>
                     {item.muscle_group}
                     {isCustom ? ' · Custom' : ''}
@@ -276,7 +326,7 @@ export default function ExercisesScreen() {
               <EmptyState label="No exercises found." />
               {search.trim().length > 1 && (
                 <Button
-                  label={`ADD "${search.trim()}" AS CUSTOM`}
+                  label={`CREATE "${search.trim()}"`}
                   variant="secondary"
                   onPress={() => {
                     setNewName(search.trim());
@@ -304,23 +354,7 @@ export default function ExercisesScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
-  back: {
-    color: Colors.text,
-    fontSize: 34,
-    marginRight: Spacing.sm,
-  },
-  title: {
-    flex: 1,
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '800',
-  },
-  addCustom: {
+  newButton: {
     color: Colors.text,
     fontSize: FontSize.sm,
     fontWeight: '700',
@@ -358,11 +392,6 @@ const styles = StyleSheet.create({
     color: Colors.accentText,
     fontWeight: '700',
   },
-  hint: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    textAlign: 'center',
-  },
   search: {
     marginBottom: Spacing.md,
   },
@@ -371,7 +400,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     padding: 16,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     marginBottom: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
@@ -399,14 +428,19 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: 24,
   },
-    customRow: {
-    borderStyle: 'dashed',
+  check: {
+    color: Colors.success,
+    fontSize: FontSize.md,
+    fontWeight: '800',
+  },
+  exerciseDone: {
     borderColor: Colors.textMuted,
   },
-  plus: {
-    color: Colors.text,
-    fontSize: 26,
-    fontWeight: '300',
+  listLabel: {
+    marginBottom: Spacing.sm,
+  },
+  allLabel: {
+    marginTop: Spacing.sm,
   },
   footer: {
     paddingTop: Spacing.sm,

@@ -10,6 +10,8 @@ import {
   ViewProps,
 } from 'react-native';
 
+import { router } from 'expo-router';
+
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 export function Screen({ style, ...props }: ViewProps) {
@@ -77,6 +79,35 @@ export function TextField({ style, ...props }: TextInputProps) {
 
 export function ScreenTitle({ children }: { children: React.ReactNode }) {
   return <Text style={styles.screenTitle}>{children}</Text>;
+}
+
+// Title row at the top of every screen. Tab screens pass back={false}.
+export function Header({
+  title,
+  right,
+  back = true,
+}: {
+  title: string;
+  right?: React.ReactNode;
+  back?: boolean;
+}) {
+  return (
+    <View style={styles.header}>
+      {back && (
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Go back">
+          <Text style={styles.headerBack}>‹</Text>
+        </Pressable>
+      )}
+      <Text style={[styles.headerTitle, !back && styles.headerTitleLarge]} numberOfLines={1}>
+        {title}
+      </Text>
+      {right}
+    </View>
+  );
 }
 
 export function Subtitle({ children }: { children: React.ReactNode }) {
@@ -159,6 +190,25 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: FontSize.xxl,
     fontWeight: '800',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+  },
+  headerBack: {
+    color: Colors.text,
+    fontSize: 34,
+    marginRight: Spacing.sm,
+  },
+  headerTitle: {
+    flex: 1,
+    color: Colors.text,
+    fontSize: FontSize.xl,
+    fontWeight: '800',
+  },
+  headerTitleLarge: {
+    fontSize: FontSize.xxl,
   },
   subtitle: {
     color: Colors.textSecondary,

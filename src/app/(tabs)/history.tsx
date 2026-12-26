@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, LoadingState, Screen } from '@/components/ui';
+import { EmptyState, Header, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useWorkoutHistory } from '@/hooks/use-workout-history';
 import { supabase } from '@/lib/supabase';
@@ -72,12 +72,7 @@ export default function HistoryScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.title}>WORKOUT HISTORY</Text>
-      </View>
+      <Header title="History" back={false} />
 
       {loading && sessions.length === 0 ? (
         <LoadingState />
@@ -86,7 +81,7 @@ export default function HistoryScreen() {
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl }}>
+          contentContainerStyle={{ paddingBottom: Spacing.xl }}>
           {groups.map((group) => (
             <View key={group.key} style={styles.group}>
               <View style={styles.monthHeader}>
@@ -151,7 +146,7 @@ function SessionCard({
               <Text style={styles.exerciseName}>{name}</Text>
               {groups[name].map((set, index) => (
                 <Text key={index} style={styles.setLine}>
-                  {set.weight} KG × {set.reps}
+                  {set.weight} kg × {set.reps}
                 </Text>
               ))}
             </View>
@@ -225,21 +220,6 @@ function formatLong(dateStr: string) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
-  back: {
-    color: Colors.text,
-    fontSize: 34,
-    marginRight: Spacing.sm,
-  },
-  title: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '800',
-  },
   group: {
     marginBottom: Spacing.lg,
   },

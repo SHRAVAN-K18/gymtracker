@@ -61,7 +61,7 @@ export default function ForgotPasswordScreen() {
         <Text style={styles.title}>RESET PASSWORD</Text>
 
         <Text style={styles.description}>
-          Enter the email address associated with your GymTracker account.
+          We'll email you a link to set a new password.
         </Text>
 
         <TextField

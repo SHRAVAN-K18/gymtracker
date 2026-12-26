@@ -12,7 +12,7 @@ export default function LandingScreen() {
     <Screen style={[styles.container, { paddingTop: insets.top + Spacing.xxl }]}>
       <View style={styles.hero}>
         <Text style={styles.title}>GYMTRACKER</Text>
-        <Text style={styles.subtitle}>Track your workouts. Track your progress.</Text>
+        <Text style={styles.subtitle}>Log your sets and see your progress.</Text>
       </View>
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + Spacing.lg }]}>

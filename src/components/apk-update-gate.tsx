@@ -163,7 +163,7 @@ export function ApkUpdateGate() {
     <Modal transparent visible animationType="fade" statusBarTranslucent>
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <Text style={styles.eyebrow}>{forced ? 'UPDATE REQUIRED' : 'NEW UPDATE OUT'}</Text>
+          <Text style={styles.eyebrow}>{forced ? 'UPDATE REQUIRED' : 'UPDATE AVAILABLE'}</Text>
           <Text style={styles.title}>Version {config.latest_version}</Text>
           <Text style={styles.body}>
             {config.message || 'A new version of GymTracker is available.'}
@@ -179,8 +179,8 @@ export function ApkUpdateGate() {
             {phase.kind === 'error'
               ? phase.message
               : phase.kind === 'ready'
-                ? 'Tap Install on the next screen. Your workouts stay safe.'
-                : 'It downloads here and installs over this app. Your workouts stay safe.'}
+                ? 'Tap Install on the next screen.'
+                : 'Your workouts are kept when you update.'}
           </Text>
 
           <Pressable

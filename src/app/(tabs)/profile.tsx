@@ -1,6 +1,5 @@
 import Constants from 'expo-constants';
 
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -15,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, LoadingState, Screen, TextField } from '@/components/ui';
+import { Button, Card, Header, LoadingState, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
 import { useAuth } from '@/lib/auth-context';
@@ -217,12 +216,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.title}>PROFILE</Text>
-      </View>
+      <Header title="Profile" back={false} />
 
       {loading || !initialized ? (
         <LoadingState />
@@ -230,8 +224,7 @@ export default function ProfileScreen() {
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl, gap: Spacing.md }}>
-          {/* Photo */}
+          contentContainerStyle={{ paddingBottom: Spacing.xl, gap: Spacing.md }}>
           <View style={styles.photoBlock}>
             <Pressable
               onPress={pickPhoto}
@@ -246,7 +239,7 @@ export default function ProfileScreen() {
                 )}
                 {uploading && (
                   <View style={styles.avatarOverlay}>
-                    <Text style={styles.avatarOverlayText}>Uploading...</Text>
+                    <Text style={styles.avatarOverlayText}>Uploading…</Text>
                   </View>
                 )}
               </View>
@@ -266,7 +259,6 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* Details */}
           <Card style={styles.form}>
             <Text style={styles.label}>NAME</Text>
             <TextField
@@ -322,22 +314,14 @@ export default function ProfileScreen() {
             <Button label="SAVE CHANGES" loading={saving} onPress={saveProfile} />
           </Card>
 
-          {/* Support */}
-          <Text style={styles.sectionTitle}>Help and feedback</Text>
           <Card style={styles.supportCard}>
             <Pressable style={styles.supportRow} onPress={() => sendEmail('support')}>
-              <View style={styles.supportText}>
-                <Text style={styles.supportTitle}>Contact support</Text>
-                <Text style={styles.supportHint}>Something not working? Tell us.</Text>
-              </View>
+              <Text style={styles.supportTitle}>Contact support</Text>
               <Text style={styles.arrow}>›</Text>
             </Pressable>
             <View style={styles.rule} />
             <Pressable style={styles.supportRow} onPress={() => sendEmail('suggestion')}>
-              <View style={styles.supportText}>
-                <Text style={styles.supportTitle}>Send a suggestion</Text>
-                <Text style={styles.supportHint}>Ideas for new features are welcome.</Text>
-              </View>
+              <Text style={styles.supportTitle}>Send a suggestion</Text>
               <Text style={styles.arrow}>›</Text>
             </Pressable>
           </Card>
@@ -356,9 +340,6 @@ export default function ProfileScreen() {
 const AVATAR = 104;
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
-  back: { color: Colors.text, fontSize: 34, marginRight: Spacing.sm },
-  title: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
   photoBlock: { alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm },
   avatar: {
     width: AVATAR,
@@ -373,7 +354,7 @@ const styles = StyleSheet.create({
   },
   avatarImage: { width: AVATAR, height: AVATAR },
   avatarInitial: { color: Colors.text, fontSize: 40, fontWeight: '800' },
-    avatarOverlay: {
+  avatarOverlay: {
     position: 'absolute',
     top: 0,
     left: 0,
@@ -415,17 +396,9 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: Colors.accent, borderColor: Colors.accent },
   chipText: { color: Colors.textSecondary, fontSize: FontSize.sm },
   chipTextActive: { color: Colors.accentText, fontWeight: '700' },
-  sectionTitle: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-    marginTop: Spacing.sm,
-  },
   supportCard: { paddingVertical: Spacing.xs },
   supportRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.md },
-  supportText: { flex: 1 },
-  supportTitle: { color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },
-  supportHint: { color: Colors.textMuted, fontSize: FontSize.xs, marginTop: 2 },
+  supportTitle: { flex: 1, color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },
   arrow: { color: Colors.textSecondary, fontSize: 24 },
   rule: { height: 1, backgroundColor: Colors.border },
   version: { color: Colors.textMuted, fontSize: FontSize.xs, textAlign: 'center' },

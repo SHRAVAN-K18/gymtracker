@@ -3,8 +3,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SlideContent } from '@/components/progress-carousel';
-import { EmptyState, LoadingState, Screen } from '@/components/ui';
+import { ExerciseGraph } from '@/components/exercise-graph';
+import { EmptyState, Header, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { loadGroups, Slide } from '@/lib/progress-data';
 
@@ -39,24 +39,9 @@ export default function MuscleGroupScreen() {
     }, [group])
   );
 
-  const totalPrs = slides.reduce((sum, s) => sum + s.prs, 0);
-
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <View style={styles.headerText}>
-          <Text style={styles.title}>{String(group ?? '').toUpperCase()}</Text>
-          {loaded && slides.length > 0 && (
-            <Text style={styles.meta}>
-              {slides.length} {slides.length === 1 ? 'exercise' : 'exercises'} · {totalPrs}{' '}
-              {totalPrs === 1 ? 'PR' : 'PRs'}
-            </Text>
-          )}
-        </View>
-      </View>
+      <Header title={String(group ?? '').toUpperCase()} />
 
       {!loaded ? (
         <LoadingState />
@@ -92,7 +77,7 @@ function ExerciseGraphCard({ slide }: { slide: Slide }) {
     <Pressable
       onPress={open}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
-      <SlideContent
+      <ExerciseGraph
         slide={slide}
         chartWidth={chartWidth}
         onLayoutWidth={setChartWidth}
@@ -101,7 +86,7 @@ function ExerciseGraphCard({ slide }: { slide: Slide }) {
       <View style={styles.footerRow}>
         {slide.bestWeight > 0 ? (
           <Text style={styles.recordLine}>
-            🏆 Best set {slide.bestWeight} kg × {slide.bestReps}
+            Best set {slide.bestWeight} kg × {slide.bestReps}
             {slide.prs > 0 ? ` · ${slide.prs} ${slide.prs === 1 ? 'PR' : 'PRs'}` : ''}
           </Text>
         ) : (
@@ -114,16 +99,11 @@ function ExerciseGraphCard({ slide }: { slide: Slide }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
-  back: { color: Colors.text, fontSize: 34, marginRight: Spacing.sm },
-  headerText: { flex: 1 },
-  title: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
-  meta: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
   card: {
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md,
     padding: Spacing.md,
   },
   cardPressed: { opacity: 0.85 },
@@ -134,5 +114,5 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   recordLine: { color: Colors.textSecondary, fontSize: FontSize.xs },
-  open: { color: Colors.text, fontSize: FontSize.xs, fontWeight: '700' },
+  open: { color: Colors.textSecondary, fontSize: FontSize.xs, fontWeight: '600' },
 });

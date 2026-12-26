@@ -214,3 +214,96 @@ grant select, insert, update on public.app_config to service_role;  -- used by `
 insert into storage.buckets (id, name, public, allowed_mime_types)
 values ('releases', 'releases', true, array['application/vnd.android.package-archive'])
 on conflict (id) do update set public = true, allowed_mime_types = excluded.allowed_mime_types;
+
+-- ---------------------------------------------------------------------------
+-- Profile details + avatars
+-- ---------------------------------------------------------------------------
+alter table public.profiles add column if not exists avatar_url text;
+alter table public.profiles add column if not exists height_cm numeric;
+alter table public.profiles add column if not exists weight_kg numeric;
+alter table public.profiles add column if not exists goal text;
+
+drop policy if exists "Profiles are insertable by owner" on public.profiles;
+create policy "Profiles are insertable by owner"
+  on public.profiles for insert
+  with check (auth.uid() = id);
+
+insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
+values ('avatars', 'avatars', true, array['image/jpeg', 'image/png', 'image/webp'], 5242880)
+on conflict (id) do nothing;
+
+-- Each user may only touch files in their own folder: avatars/<user id>/...
+-- SELECT is needed too: the app uploads with upsert, which reads the existing file.
+drop policy if exists "Users read own avatar" on storage.objects;
+create policy "Users read own avatar" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "Users upload own avatar" on storage.objects;
+create policy "Users upload own avatar" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "Users update own avatar" on storage.objects;
+create policy "Users update own avatar" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "Users delete own avatar" on storage.objects;
+create policy "Users delete own avatar" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------------------------------------------------------------------------
+-- Body weight log (one entry per user per day)
+-- ---------------------------------------------------------------------------
+create table if not exists public.body_weights (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  log_date date not null default current_date,
+  weight_kg numeric(5, 2) not null check (weight_kg between 20 and 400),
+  created_at timestamptz not null default now(),
+  unique (user_id, log_date)
+);
+alter table public.body_weights enable row level security;
+drop policy if exists "Users manage their own body weights" on public.body_weights;
+create policy "Users manage their own body weights"
+  on public.body_weights for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+grant select, insert, update, delete on public.body_weights to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Workout templates (a named, ordered list of exercises)
+-- ---------------------------------------------------------------------------
+create table if not exists public.workout_templates (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  created_at timestamptz not null default now()
+);
+create index if not exists workout_templates_user_idx on public.workout_templates (user_id);
+alter table public.workout_templates enable row level security;
+drop policy if exists "Users manage their own templates" on public.workout_templates;
+create policy "Users manage their own templates"
+  on public.workout_templates for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+grant select, insert, update, delete on public.workout_templates to authenticated;
+
+create table if not exists public.workout_template_exercises (
+  id bigint generated always as identity primary key,
+  template_id bigint not null references public.workout_templates (id) on delete cascade,
+  exercise_id bigint not null references public.exercises (id) on delete cascade,
+  position int not null default 0,
+  unique (template_id, exercise_id)
+);
+create index if not exists workout_template_exercises_exercise_idx
+  on public.workout_template_exercises (exercise_id);
+alter table public.workout_template_exercises enable row level security;
+drop policy if exists "Users manage exercises in their own templates" on public.workout_template_exercises;
+create policy "Users manage exercises in their own templates"
+  on public.workout_template_exercises for all to authenticated
+  using (exists (
+    select 1 from public.workout_templates t
+    where t.id = workout_template_exercises.template_id and t.user_id = (select auth.uid())
+  ))
+  with check (exists (
+    select 1 from public.workout_templates t
+    where t.id = workout_template_exercises.template_id and t.user_id = (select auth.uid())
+  ));
+grant select, insert, update, delete on public.workout_template_exercises to authenticated;

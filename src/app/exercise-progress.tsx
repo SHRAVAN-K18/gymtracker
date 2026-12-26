@@ -1,9 +1,9 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card, EmptyState, LoadingState, Screen } from '@/components/ui';
+import { Card, EmptyState, Header, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
@@ -84,14 +84,7 @@ export default function ExerciseProgressScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        <Text style={styles.title} numberOfLines={1}>
-          {name}
-        </Text>
-      </View>
+      <Header title={name ?? ''} />
 
       {loading ? (
         <LoadingState />
@@ -106,7 +99,7 @@ export default function ExerciseProgressScreen() {
           <View style={styles.statsRow}>
             <Card style={styles.statCard}>
               <Text style={styles.statValue}>{formatNumber(stats.best)}</Text>
-              <Text style={styles.statLabel}>Best est. 1RM (kg)</Text>
+              <Text style={styles.statLabel}>Best 1RM (kg)</Text>
             </Card>
             <Card style={styles.statCard}>
               <Text style={styles.statValue}>{stats.sessions}</Text>
@@ -119,9 +112,9 @@ export default function ExerciseProgressScreen() {
           </View>
 
           {stats.change !== null && stats.sessions > 1 && (
-            <Text style={styles.change}>
-              {stats.change >= 0 ? '▲' : '▼'} {Math.abs(stats.change).toFixed(1)}% est. 1RM since your
-              first session
+            <Text style={[styles.change, stats.change < 0 && styles.changeDown]}>
+              {stats.change >= 0 ? '▲' : '▼'} {Math.abs(stats.change).toFixed(1)}% since first
+              session
             </Text>
           )}
 
@@ -141,13 +134,12 @@ export default function ExerciseProgressScreen() {
           <Card>
             <Text style={styles.chartTitle}>
               {activeMetric.label} ({activeMetric.unit}) · last {recent.length}{' '}
-              {recent.length === 1 ? 'session' : 'sessions'}
+              {recent.length === 1 ? 'session' : 'sessions'} · green = PR
             </Text>
             <BarChart points={recent} metric={metric} />
-            <Text style={styles.legend}>Green bars are personal records.</Text>
           </Card>
 
-          <Text style={styles.sectionTitle}>Session history</Text>
+          <Text style={styles.sectionTitle}>Sessions</Text>
           {[...points].reverse().map((p) => (
             <View key={p.sid} style={styles.row}>
               <View style={styles.rowText}>
@@ -159,15 +151,12 @@ export default function ExerciseProgressScreen() {
               </View>
               <View style={styles.rowRight}>
                 <Text style={styles.rowValue}>{formatNumber(p.est_1rm)} kg</Text>
-                {p.is_pr && <Text style={styles.prBadge}>🏆 PR</Text>}
+                {p.is_pr && <Text style={styles.prBadge}>PR</Text>}
               </View>
             </View>
           ))}
 
-          <Text style={styles.footnote}>
-            Est. 1RM uses the Epley formula: weight × (1 + reps ÷ 30). It is most accurate for sets of
-            12 reps or fewer. Your first session is the baseline and is never counted as a PR.
-          </Text>
+          <Text style={styles.footnote}>Est. 1RM = weight × (1 + reps ÷ 30)</Text>
         </ScrollView>
       )}
     </Screen>
@@ -222,9 +211,6 @@ function formatDate(dateStr: string) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
-  back: { color: Colors.text, fontSize: 34, marginRight: Spacing.sm },
-  title: { flex: 1, color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
   statsRow: { flexDirection: 'row', gap: Spacing.sm },
   statCard: { flex: 1, alignItems: 'center', paddingHorizontal: Spacing.sm },
   statValue: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
@@ -235,6 +221,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   change: { color: Colors.success, fontSize: FontSize.sm, fontWeight: '600' },
+  changeDown: { color: Colors.danger },
   chips: { flexDirection: 'row', gap: Spacing.sm },
   chip: {
     borderWidth: 1,
@@ -259,7 +246,6 @@ const styles = StyleSheet.create({
   bar: { width: '65%', backgroundColor: Colors.textSecondary, borderRadius: 4 },
   barPr: { backgroundColor: Colors.success },
   barDate: { color: Colors.textMuted, fontSize: 9, marginTop: 2 },
-  legend: { color: Colors.textMuted, fontSize: FontSize.xs, marginTop: Spacing.md },
   sectionTitle: {
     color: Colors.text,
     fontSize: FontSize.lg,
@@ -281,5 +267,5 @@ const styles = StyleSheet.create({
   rowRight: { alignItems: 'flex-end' },
   rowValue: { color: Colors.text, fontSize: FontSize.md, fontWeight: '700' },
   prBadge: { color: Colors.success, fontSize: FontSize.xs, fontWeight: '700', marginTop: 2 },
-  footnote: { color: Colors.textMuted, fontSize: FontSize.xs, lineHeight: 18 },
+  footnote: { color: Colors.textMuted, fontSize: FontSize.xs, textAlign: 'center' },
 });

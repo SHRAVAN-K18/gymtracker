@@ -1,5 +1,4 @@
-import { useFocusEffect } from 'expo-router';
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -15,66 +14,23 @@ type Props = {
   count: number;
   renderItem: (index: number, width: number) => ReactNode;
   onPressItem: (index: number) => void;
-  intervalMs?: number;
 };
 
-const PAUSE_AFTER_TOUCH_MS = 8000;
-const PROGRAMMATIC_SCROLL_MS = 600;
-
-export function SwipeCarousel({ count, renderItem, onPressItem, intervalMs = 4500 }: Props) {
+export function SwipeCarousel({ count, renderItem, onPressItem }: Props) {
   const scrollRef = useRef<ScrollView>(null);
-  const indexRef = useRef(0);
-  const pausedUntil = useRef(0);
-  const ignoreScrollUntil = useRef(0);
   const [index, setIndex] = useState(0);
   const [width, setWidth] = useState(0);
 
   // Start from the first slide whenever the list changes.
   useEffect(() => {
-    indexRef.current = 0;
     setIndex(0);
     scrollRef.current?.scrollTo({ x: 0, animated: false });
   }, [count]);
 
-  useEffect(() => {
-    if (width > 0) scrollRef.current?.scrollTo({ x: indexRef.current * width, animated: false });
-  }, [width]);
-
-  // Auto-cycle while the screen is visible. Pauses after the user touches the carousel.
-  useFocusEffect(
-    useCallback(() => {
-      if (count < 2 || width === 0) return;
-
-      const timer = setInterval(() => {
-        if (Date.now() < pausedUntil.current) return;
-
-        const next = (indexRef.current + 1) % count;
-        indexRef.current = next;
-        setIndex(next);
-        ignoreScrollUntil.current = Date.now() + PROGRAMMATIC_SCROLL_MS;
-        // Wrapping back to the first slide jumps instead of rewinding through every slide.
-        scrollRef.current?.scrollTo({ x: next * width, animated: next !== 0 });
-      }, intervalMs);
-
-      return () => clearInterval(timer);
-    }, [count, width, intervalMs])
-  );
-
-  function pauseAutoCycle() {
-    pausedUntil.current = Date.now() + PAUSE_AFTER_TOUCH_MS;
-  }
-
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    if (width === 0 || Date.now() < ignoreScrollUntil.current) return;
-
-    const page = Math.max(
-      0,
-      Math.min(count - 1, Math.round(event.nativeEvent.contentOffset.x / width))
-    );
-    if (page !== indexRef.current) {
-      indexRef.current = page;
-      setIndex(page);
-    }
+    if (width === 0) return;
+    const page = Math.round(event.nativeEvent.contentOffset.x / width);
+    setIndex(Math.max(0, Math.min(count - 1, page)));
   }
 
   if (count === 0) return null;
@@ -89,14 +45,7 @@ export function SwipeCarousel({ count, renderItem, onPressItem, intervalMs = 450
             pagingEnabled
             decelerationRate="fast"
             showsHorizontalScrollIndicator={false}
-            scrollEventThrottle={16}
-            onScroll={handleScroll}
-            onScrollBeginDrag={() => {
-              ignoreScrollUntil.current = 0;
-              pauseAutoCycle();
-            }}
-            onScrollEndDrag={pauseAutoCycle}
-            onMomentumScrollEnd={pauseAutoCycle}>
+            onMomentumScrollEnd={handleScroll}>
             {Array.from({ length: count }, (_, i) => (
               <Pressable
                 key={i}
@@ -129,5 +78,5 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.border },
-  dotActive: { width: 18, backgroundColor: Colors.text },
+  dotActive: { backgroundColor: Colors.text },
 });

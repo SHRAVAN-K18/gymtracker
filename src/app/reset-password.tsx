@@ -59,7 +59,7 @@ export default function ResetPasswordScreen() {
 
     Alert.alert(
       'Password updated',
-      'Your password has been changed successfully.',
+      'Log in with your new password.',
       [
         {
           text: 'LOG IN',
@@ -82,8 +82,7 @@ export default function ResetPasswordScreen() {
           <>
             <Text style={styles.title}>LINK EXPIRED</Text>
             <Text style={styles.description}>
-              This reset link is invalid or has expired. Request a new one from the
-              login screen.
+              This reset link is invalid or has expired.
             </Text>
             <Button
               label="REQUEST NEW LINK"
@@ -97,11 +96,7 @@ export default function ResetPasswordScreen() {
           </>
         ) : (
           <>
-            <Text style={styles.title}>CREATE NEW PASSWORD</Text>
-
-            <Text style={styles.description}>
-              Enter a new password for your GymTracker account.
-            </Text>
+            <Text style={styles.title}>NEW PASSWORD</Text>
 
             <TextField
               placeholder="New password"
