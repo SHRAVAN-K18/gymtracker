@@ -118,7 +118,7 @@ function update() {
   }
 
   commitAndPush(message);
-  run(`eas update --channel ${CHANNEL} --platform android --message ${quoted}`);
+  run(`eas update --channel ${CHANNEL} --environment ${CHANNEL} --platform android --message ${quoted}`);
   console.log('\n✅ Update published. Users get it the next time they open the app.');
 }
 
