@@ -2,6 +2,29 @@
 
 A dark-themed, mobile-first workout tracker built with Expo Router + Supabase.
 
+## Shipping updates
+
+There are two commands, run from this folder:
+
+| Command | When | What users see |
+|---|---|---|
+| `app update "what changed"` | Only JS/TS code changed (screens, logic, styles) | Nothing to download. The app picks up the change on next open and offers "Restart now". |
+| `app release "what changed"` | Native change: new native package, permission, icon, splash, most `app.json` settings | A "New update out" card. **Update now** downloads the APK inside the app, then Android's own "Update this app?" screen appears and one tap on **Install** replaces the app. |
+
+- `app update` refuses to publish if it detects native changes since the last release, and tells
+  you to run `app release` instead. That way an over-the-air update can never crash an old APK.
+- `app release` bumps the version (next minor, or `--version x.y.z`), builds on EAS, uploads the
+  APK to Supabase Storage, and updates the `app_config` row. Add `--required` to hide "Later".
+- **Old installs always jump to the newest version.** The app compares itself with the single
+  `app_config` row, which only ever describes the latest APK. Over-the-air updates work the same
+  way: expo-updates serves the newest update for that APK, not the next one in line.
+- **One permanent download link** for new users, whose file is replaced on each release:
+  `https://gwogxbfcbphnjwhezibz.supabase.co/storage/v1/object/public/releases/gymtracker.apk`
+- `app release` needs `SUPABASE_SECRET_KEY=sb_secret_...` in `.env` (Supabase dashboard →
+  Project Settings → API Keys). It is only used by the script on your PC. Never put it in the app.
+- Android does not let a sideloaded app install itself silently, so the single **Install** tap is
+  as automatic as it can be. The first time, Android also asks to "Allow from this source".
+
 ## What changed in this pass
 
 - **Removed unused starter boilerplate**: `explore.tsx`, `app-tabs`, `animated-icon`, `web-badge`,

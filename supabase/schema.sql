@@ -191,3 +191,26 @@ insert into public.exercises (name, muscle_group) values
   ('Thruster', 'Full Body'), ('Burpee', 'Full Body'), ('Battle Ropes', 'Full Body'),
   ('Turkish Get-Up', 'Full Body'), ('Clean', 'Full Body'), ('Man Maker', 'Full Body')
 on conflict (name) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- App updates
+-- One row describing the NEWEST APK. Written by `app release` (scripts/update-app.js)
+-- with the secret key; read by every installed app (src/components/apk-update-gate.tsx).
+-- ---------------------------------------------------------------------------
+create table if not exists public.app_config (
+  id integer primary key,
+  latest_version text not null,   -- newest APK version; older apps show "New update out"
+  min_version text not null,      -- apps older than this can't dismiss the prompt
+  apk_url text not null,          -- fixed link, the file behind it is replaced each release
+  message text
+);
+alter table public.app_config enable row level security;
+drop policy if exists "Anyone can read app config" on public.app_config;
+create policy "Anyone can read app config" on public.app_config for select using (true);
+grant select on public.app_config to anon, authenticated;
+grant select, insert, update on public.app_config to service_role;  -- used by `app release`
+
+-- Public bucket holding releases/gymtracker.apk (always the latest) plus archive/ copies.
+insert into storage.buckets (id, name, public, allowed_mime_types)
+values ('releases', 'releases', true, array['application/vnd.android.package-archive'])
+on conflict (id) do update set public = true, allowed_mime_types = excluded.allowed_mime_types;
