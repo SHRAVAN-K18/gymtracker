@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -79,6 +79,18 @@ export default function SignupScreen() {
 
         <Button label="CREATE ACCOUNT" loading={loading} onPress={handleSignup} />
 
+        <Text style={styles.agree}>
+          By creating an account you agree to the{' '}
+          <Text style={styles.agreeLink} onPress={() => router.push('/legal?doc=terms' as Href)}>
+            Terms
+          </Text>{' '}
+          and{' '}
+          <Text style={styles.agreeLink} onPress={() => router.push('/legal?doc=privacy' as Href)}>
+            Privacy Policy
+          </Text>
+          .
+        </Text>
+
         <Button label="Already have an account? Log in" variant="ghost" onPress={() => router.back()} />
       </KeyboardAvoidingView>
     </Screen>
@@ -86,6 +98,17 @@ export default function SignupScreen() {
 }
 
 const styles = StyleSheet.create({
+  agree: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
+  },
+  agreeLink: {
+    color: Colors.textSecondary,
+    textDecorationLine: 'underline',
+  },
   container: {
     flex: 1,
     justifyContent: 'center',

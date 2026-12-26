@@ -6,13 +6,14 @@ import { useAppUpdates } from '@/lib/use-app-updates';
 import { ApkUpdateGate } from '@/components/apk-update-gate';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { handleAuthDeepLink } from '@/lib/auth-deep-link';
+import { PremiumProvider } from '@/lib/premium-context';
 import { Colors } from '@/constants/theme';
 import { LoadingState, Screen } from '@/components/ui';
 
 // Screens reachable without a session. Visiting these WHILE already logged in
 // bounces to /home — except reset-password, which legitimately gets a
 // short-lived "recovery" session and must not be redirected away from.
-const PUBLIC_ROUTES = new Set(['index', 'login', 'signup', 'forgot-password', 'reset-password']);
+const PUBLIC_ROUTES = new Set(['index', 'login', 'signup', 'forgot-password', 'reset-password', 'legal']);
 const REDIRECT_HOME_IF_LOGGED_IN = new Set(['index', 'login', 'signup']);
 
 function useAuthDeepLinks() {
@@ -59,16 +60,18 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="light" />
-      <RouteGuard>
-        <ApkUpdateGate />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: Colors.background },
-          }}
-        />
-      </RouteGuard>
+      <PremiumProvider>
+        <StatusBar style="light" />
+        <RouteGuard>
+          <ApkUpdateGate />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: Colors.background },
+            }}
+          />
+        </RouteGuard>
+      </PremiumProvider>
     </AuthProvider>
   );
 }

@@ -51,8 +51,34 @@ export function ProfileIcon({ color }: IconProps) {
   );
 }
 
+export function PremiumIcon({ color }: IconProps) {
+  // A diamond with a small filled centre.
+  return (
+    <View style={[styles.box, styles.center]}>
+      <View style={[styles.diamond, { borderColor: color }]}>
+        <View style={[styles.diamondCore, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   box: { width: SIZE, height: SIZE },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  diamond: {
+    width: 14,
+    height: 14,
+    borderWidth: STROKE,
+    borderRadius: 2.5,
+    transform: [{ rotate: '45deg' }],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  diamondCore: {
+    width: 4,
+    height: 4,
+    borderRadius: 1,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

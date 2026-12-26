@@ -8,6 +8,7 @@ import { Button, Card, Header, LoadingState, Screen, TextField } from '@/compone
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { loadTemplate } from '@/hooks/use-templates';
 import { useAuth } from '@/lib/auth-context';
+import { showUpgrade, TEMPLATE_LIMIT_MESSAGE } from '@/lib/premium';
 import { supabase } from '@/lib/supabase';
 import { Template } from '@/lib/types';
 
@@ -85,7 +86,9 @@ export default function TemplateEditScreen() {
         .single();
       if (error || !data) {
         setSaving(false);
-        Alert.alert('Could not save', error?.message ?? 'Try again.');
+        // 42501 = blocked by the database's free-plan template limit.
+        if (error?.code === '42501') showUpgrade(TEMPLATE_LIMIT_MESSAGE);
+        else Alert.alert('Could not save', error?.message ?? 'Try again.');
         return;
       }
       id = data.id;

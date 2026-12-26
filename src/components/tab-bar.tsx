@@ -2,13 +2,14 @@ import type { BottomTabBarProps } from 'expo-router/tabs';
 import { ComponentType, useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { HistoryIcon, HomeIcon, ProfileIcon, ProgressIcon } from '@/components/tab-icons';
+import { HistoryIcon, HomeIcon, PremiumIcon, ProfileIcon, ProgressIcon } from '@/components/tab-icons';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
 const ICONS: Record<string, ComponentType<{ color: string }>> = {
   home: HomeIcon,
   history: HistoryIcon,
   progress: ProgressIcon,
+  premium: PremiumIcon,
   profile: ProfileIcon,
 };
 
@@ -118,7 +119,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   iconSlot: {
-    width: 60,
+    width: 56,
     height: 32,
     alignItems: 'center',
     justifyContent: 'center',

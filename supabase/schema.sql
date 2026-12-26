@@ -321,3 +321,88 @@ alter function public.session_prs(bigint) set search_path = '';
 -- handle_new_user only runs as the signup trigger; block calling it via /rest/v1/rpc.
 -- Triggers don't check EXECUTE when they fire, so signups keep working.
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Premium subscriptions (Razorpay)
+-- ---------------------------------------------------------------------------
+-- One row per user. Users can READ their own row but never write it: only the
+-- Edge Functions (service role) change it, after Razorpay confirms a payment
+-- via a signature-checked webhook. So nobody can give themselves premium.
+create table if not exists public.subscriptions (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  plan text check (plan in ('monthly', 'yearly')),
+  status text not null default 'created',
+  razorpay_subscription_id text unique,
+  current_period_end timestamptz,
+  cancel_at_period_end boolean not null default false,
+  -- Razorpay's timestamp of the last event applied, to ignore out-of-order deliveries.
+  last_event_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.subscriptions enable row level security;
+drop policy if exists "Users read their own subscription" on public.subscriptions;
+create policy "Users read their own subscription"
+  on public.subscriptions for select to authenticated
+  using (user_id = (select auth.uid()));
+revoke all on public.subscriptions from anon, authenticated;
+grant select on public.subscriptions to authenticated;
+
+-- Webhook deliveries already handled, so a retried event is applied only once.
+create table if not exists public.razorpay_events (
+  event_id text primary key,
+  received_at timestamptz not null default now()
+);
+alter table public.razorpay_events enable row level security;
+revoke all on public.razorpay_events from anon, authenticated;
+
+-- Premium = a paid period that hasn't ended yet. A cancelled subscription
+-- keeps premium until the end of the period that was paid for.
+create or replace function public.is_premium()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.subscriptions s
+    where s.user_id = (select auth.uid())
+      and s.current_period_end > now()
+  );
+$$;
+revoke execute on function public.is_premium() from public, anon;
+grant execute on function public.is_premium() to authenticated;
+
+-- Free accounts can keep up to 3 workout templates; premium is unlimited.
+-- Checked in the database so it can't be bypassed from a modified app.
+create or replace function public.can_add_template()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.is_premium()
+    or (select count(*) from public.workout_templates t where t.user_id = (select auth.uid())) < 3;
+$$;
+revoke execute on function public.can_add_template() from public, anon;
+grant execute on function public.can_add_template() to authenticated;
+
+drop policy if exists "Users manage their own templates" on public.workout_templates;
+drop policy if exists "Users read their own templates" on public.workout_templates;
+drop policy if exists "Users add templates within their plan" on public.workout_templates;
+drop policy if exists "Users update their own templates" on public.workout_templates;
+drop policy if exists "Users delete their own templates" on public.workout_templates;
+create policy "Users read their own templates"
+  on public.workout_templates for select to authenticated
+  using (user_id = (select auth.uid()));
+create policy "Users add templates within their plan"
+  on public.workout_templates for insert to authenticated
+  with check (user_id = (select auth.uid()) and public.can_add_template());
+create policy "Users update their own templates"
+  on public.workout_templates for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+create policy "Users delete their own templates"
+  on public.workout_templates for delete to authenticated
+  using (user_id = (select auth.uid()));
