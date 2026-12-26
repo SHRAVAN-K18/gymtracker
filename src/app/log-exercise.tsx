@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RestTimer, useRestTimer } from '@/components/rest-timer';
-import { Button, Header, TextField } from '@/components/ui';
+import { Button, Header, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
@@ -127,7 +127,7 @@ export default function LogExerciseScreen() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + Spacing.md }]}>
+    <Screen style={[styles.container, { paddingTop: insets.top + Spacing.md }]}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -200,7 +200,7 @@ export default function LogExerciseScreen() {
           style={styles.saveButton}
         />
       </ScrollView>
-    </View>
+    </Screen>
   );
 }
 
@@ -214,8 +214,6 @@ function formatDate(dateStr: string) {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: Colors.background,
     paddingHorizontal: Spacing.lg,
   },
   muscle: {

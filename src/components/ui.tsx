@@ -12,10 +12,17 @@ import {
 
 import { router } from 'expo-router';
 
+import { StarField } from '@/components/star-field';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
-export function Screen({ style, ...props }: ViewProps) {
-  return <View style={[styles.screen, style]} {...props} />;
+// Full-screen page with the star backdrop behind its content.
+export function Screen({ style, children, ...props }: ViewProps) {
+  return (
+    <View style={[styles.screen, style]} {...props}>
+      <StarField />
+      {children}
+    </View>
+  );
 }
 
 export function Card({ style, ...props }: ViewProps) {
