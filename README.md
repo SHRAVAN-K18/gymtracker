@@ -108,5 +108,5 @@ You'll need a Supabase project:
 
 ## License
 
-Copyright © Shravan K. All rights reserved. The code is public so people can read it, but it
+Copyright © Shravan Krishna. All rights reserved. The code is public so people can read it, but it
 isn't open source. See [LICENSE](LICENSE).

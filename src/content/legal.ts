@@ -7,10 +7,10 @@
 
 export const LEGAL_DETAILS = {
   APP: 'GymTracker',
-  OWNER: 'Shravan K',
+  OWNER: 'Shravan Krishna',
   ADDRESS: 'No. 137, 2nd Main Road, Industrial Workers Layout, Shankar Nagar, Bengaluru, Karnataka 560096',
   EMAIL: 'starlift.support@gmail.com',
-  GRIEVANCE_OFFICER: 'Shravan K',
+  GRIEVANCE_OFFICER: 'Shravan Krishna',
   CITY: 'Bengaluru, Karnataka, India',
   EFFECTIVE_DATE: '29 December 2026',
   MONTHLY_PRICE: '₹99',
