@@ -16,7 +16,7 @@ import { Button, Card, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
 import { useTemplates } from '@/hooks/use-templates';
-import { FREE_TEMPLATE_LIMIT, showUpgrade, TEMPLATE_LIMIT_MESSAGE } from '@/lib/premium';
+import { FREE_TEMPLATE_LIMIT, PAYMENTS_LIVE, showUpgrade, TEMPLATE_LIMIT_MESSAGE } from '@/lib/premium';
 import { usePremium } from '@/lib/premium-context';
 import { calculateStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
 import { useAuth } from '@/lib/auth-context';
@@ -260,7 +260,7 @@ export default function HomeScreen() {
                 <Text style={styles.sectionTitle}>Templates</Text>
                 <Pressable
                   onPress={() =>
-                    !isPremium && templates.length >= FREE_TEMPLATE_LIMIT
+                    PAYMENTS_LIVE && !isPremium && templates.length >= FREE_TEMPLATE_LIMIT
                       ? showUpgrade(TEMPLATE_LIMIT_MESSAGE)
                       : router.push('/template-edit' as Href)
                   }

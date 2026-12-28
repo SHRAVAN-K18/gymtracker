@@ -4,6 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { HistoryIcon, HomeIcon, PremiumIcon, ProfileIcon, ProgressIcon } from '@/components/tab-icons';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { PAYMENTS_LIVE } from '@/lib/premium';
 
 const ICONS: Record<string, ComponentType<{ color: string }>> = {
   home: HomeIcon,
@@ -19,6 +20,7 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}>
       {state.routes.map((route, index) => {
+        if (route.name === 'premium' && !PAYMENTS_LIVE) return null;
         const focused = state.index === index;
         const { options } = descriptors[route.key];
         const label = typeof options.title === 'string' ? options.title : route.name;
