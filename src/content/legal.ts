@@ -62,7 +62,7 @@ You agree not to:
 - use the App for anything unlawful.
 
 ## 6. Ending your account
-- You can stop using the App at any time, and ask us to delete your account by emailing {{EMAIL}}.
+- You can stop using the App at any time, and delete your account in the App (Profile → Delete account) or by emailing {{EMAIL}}.
 - We may suspend or close accounts that break these Terms. If we close your account without a breach on your part, we will refund any unused part of a paid period.
 
 ## 7. Disclaimers and liability

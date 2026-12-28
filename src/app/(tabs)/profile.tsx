@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Header, LoadingState, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
+import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 
@@ -47,6 +48,7 @@ export default function ProfileScreen() {
   const [goal, setGoal] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Fill the form once, when the profile first arrives.
   useEffect(() => {
@@ -214,6 +216,41 @@ export default function ProfileScreen() {
     ]);
   }
 
+  async function runDelete() {
+    setDeleting(true);
+    try {
+      // On success the session ends and the app returns to the login screen.
+      await deleteAccount();
+    } catch (error) {
+      setDeleting(false);
+      Alert.alert(
+        'Account not deleted',
+        error instanceof Error ? error.message : 'Please try again.'
+      );
+    }
+  }
+
+  function confirmDeleteAccount() {
+    if (deleting) return;
+    Alert.alert(
+      'Delete your account?',
+      'This permanently deletes your profile, photo, workouts, templates and body weight log. ' +
+        'Any Premium subscription is cancelled straight away, and its remaining time is lost.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert('Are you sure?', `${email} will be deleted. This cannot be undone.`, [
+              { text: 'Keep my account', style: 'cancel' },
+              { text: 'Delete forever', style: 'destructive', onPress: runDelete },
+            ]),
+        },
+      ]
+    );
+  }
+
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
       <Header title="Profile" back={false} />
@@ -328,6 +365,17 @@ export default function ProfileScreen() {
 
           <Button label="LOG OUT" variant="secondary" onPress={confirmLogout} />
 
+          <Pressable
+            onPress={confirmDeleteAccount}
+            disabled={deleting}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={styles.deleteRow}>
+            <Text style={styles.deleteText}>
+              {deleting ? 'Deleting account…' : 'Delete account'}
+            </Text>
+          </Pressable>
+
           <Text style={styles.version}>
             GymTracker v{Constants.expoConfig?.version ?? '1.0.0'}
           </Text>
@@ -401,5 +449,7 @@ const styles = StyleSheet.create({
   supportTitle: { flex: 1, color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },
   arrow: { color: Colors.textSecondary, fontSize: 24 },
   rule: { height: 1, backgroundColor: Colors.border },
+  deleteRow: { alignSelf: 'center', paddingVertical: Spacing.sm },
+  deleteText: { color: Colors.danger, fontSize: FontSize.sm, fontWeight: '600' },
   version: { color: Colors.textMuted, fontSize: FontSize.xs, textAlign: 'center' },
 });
