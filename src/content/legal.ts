@@ -7,12 +7,12 @@
 
 export const LEGAL_DETAILS = {
   APP: 'GymTracker',
-  OWNER: '[Your full legal name or registered business name]',
-  ADDRESS: '[Your postal address]',
-  EMAIL: '[Support email address]',
-  GRIEVANCE_OFFICER: '[Name of the person handling complaints, usually you]',
-  CITY: '[City, State], India',
-  EFFECTIVE_DATE: '[Date these terms take effect]',
+  OWNER: 'Shravan K',
+  ADDRESS: 'No. 137, 2nd Main Road, Industrial Workers Layout, Shankar Nagar, Bengaluru, Karnataka 560096',
+  EMAIL: 'starlift.support@gmail.com',
+  GRIEVANCE_OFFICER: 'Shravan K',
+  CITY: 'Bengaluru, Karnataka, India',
+  EFFECTIVE_DATE: '29 December 2026',
   MONTHLY_PRICE: '₹99',
   YEARLY_PRICE: '₹799',
 };

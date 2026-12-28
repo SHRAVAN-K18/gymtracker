@@ -21,7 +21,7 @@ import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 
-const SUPPORT_EMAIL = 'shravankrishna123123@gmail.com';
+const SUPPORT_EMAIL = 'starlift.support@gmail.com';
 const GOALS = ['Build muscle', 'Lose fat', 'Get stronger', 'Stay active'];
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
