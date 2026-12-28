@@ -1,0 +1,135 @@
+GYMTRACKER - PROGRESS REPORT
+Premium subscription, payments and legal pages
+Written: 27 December 2026
+
+============================================================
+WHERE THINGS STAND
+============================================================
+- All work is committed locally on branch "ui-tabs-features" (commit 516812e).
+- It is NOT pushed to GitHub and NOT published to phones yet.
+- Nothing has been changed in the live Supabase database yet.
+- Payments are not live: Razorpay is not set up and the payment functions are
+  not deployed. Tapping "Get Premium" will say payments aren't available.
+
+============================================================
+DONE
+============================================================
+
+1. Premium tab (new 5th tab, diamond icon)
+   - Feature list: Unlimited templates (working now), plus Muscle map,
+     Advanced analytics, Export data and Themes (marked "SOON").
+   - Plan cards: Monthly Rs 99 and Yearly Rs 799 (yearly pre-selected,
+     "Save 33%").
+   - "Get Premium" button opens Razorpay's secure checkout in the browser.
+   - Subscribers see their plan, renewal date and a "Cancel subscription"
+     button. Cancelling stops future charges; Premium stays until the paid
+     period ends.
+   - Links to Terms, Privacy and Refunds at the bottom.
+   - Layout checked on the emulator.
+
+2. Payment system (Razorpay), written but not deployed
+   - New database table "subscriptions": users can read their own status but
+     can never change it, so nobody can unlock Premium with a modified app.
+   - Three Supabase Edge Functions (supabase/functions/):
+       create-subscription  - starts a subscription, returns the checkout link
+       cancel-subscription  - cancels at the end of the paid period
+       razorpay-webhook     - the ONLY thing that turns Premium on/off, and only
+                              after checking Razorpay's signature
+   - The Razorpay secret key stays on Supabase, never inside the app.
+   - The app re-checks Premium status when you return from the browser.
+
+3. First premium feature: template limit
+   - Free accounts: max 3 workout templates. Premium: unlimited.
+   - Enforced in the database too (cannot be bypassed).
+   - Free users trying to add a 4th see a "See Premium" prompt.
+   - Existing templates are kept.
+
+4. Legal documents (DRAFTS, not legal advice)
+   - Terms & Conditions, Privacy Policy, Refunds & Cancellation.
+   - Readable inside the app (also before logging in), and sign-up now says
+     "By creating an account you agree to the Terms and Privacy Policy".
+   - Same text generated as a small website in the "site/" folder
+     (Home, Terms, Privacy, Refunds, Contact) - Razorpay requires this.
+   - All text lives in src/content/legal.ts. After editing it, run:
+       node scripts/export-legal.js
+     to rebuild the website pages.
+
+5. Checks
+   - TypeScript check passes.
+   - NOT tested yet: the actual payment flow (needs Razorpay keys).
+
+============================================================
+TO DO TOMORROW (YOUR TASKS)
+============================================================
+
+[ ] 1. Decide: should Claude apply the database changes and deploy the
+       payment functions to live Supabase? (Waiting on your yes.)
+       This adds the subscriptions table, switches on the 3-template limit
+       for free accounts, and deploys the 3 functions. They stay inactive
+       until the Razorpay keys are added.
+
+[ ] 2. Create a Razorpay account (razorpay.com) and start the business
+       verification (KYC). Keep PAN, bank account and ID documents ready.
+       Approval can take a few days, so start early.
+
+[ ] 3. Fill in your details at the top of src/content/legal.ts:
+         OWNER              - your full legal name or business name
+         ADDRESS            - postal address
+         EMAIL              - support email address
+         GRIEVANCE_OFFICER  - person handling complaints (usually you)
+         CITY               - your city and state
+         EFFECTIVE_DATE     - date the terms start
+       (Or send them to Claude and it will fill them in.)
+
+[ ] 4. Review the choices Claude made and say if you want changes:
+         - Prices: Rs 99/month and Rs 799/year
+         - Free plan limit: 3 templates
+         - Refund rule: full refund if asked within 48 hours of the first
+           payment (plus duplicate charges, charges after cancelling,
+           and faults on our side)
+
+[ ] 5. Put the "site/" folder online (free options: GitHub Pages, Netlify,
+       Cloudflare Pages). Give this website address to Razorpay in KYC.
+
+[ ] 6. Once Razorpay is approved:
+         a. Create 2 plans in the Razorpay dashboard: Rs 99 monthly and
+            Rs 799 yearly. Send Claude the two plan IDs.
+         b. Add these as Supabase Edge Function secrets yourself
+            (Supabase dashboard > Edge Functions > Secrets).
+            DO NOT paste the secret key into the chat:
+              RAZORPAY_KEY_ID
+              RAZORPAY_KEY_SECRET
+              RAZORPAY_WEBHOOK_SECRET
+              RAZORPAY_PLAN_MONTHLY
+              RAZORPAY_PLAN_YEARLY
+         c. Claude then sets up the Razorpay webhook and tests a payment in
+            Razorpay's test mode before going live.
+
+[ ] 7. Have a lawyer look over the legal drafts before charging anyone.
+
+[ ] 8. Optional but recommended: move the APK download from Supabase Storage
+       to GitHub Releases. Each APK download uses ~45 MB of Supabase's
+       5 GB/month free download limit (~110 downloads/month), and the 3 APK
+       copies already use 138 MB of the 1 GB storage.
+
+============================================================
+NEXT FOR CLAUDE (after your go-ahead)
+============================================================
+1. Muscle map: body diagram with worked muscles in red and the rest grey.
+   - Drawn as vector shapes inside the app (open-source body diagram, no
+     image files), so it costs nothing on Supabase.
+   - Needs a new APK build (version 2.2.0), not just an over-the-air update.
+2. Advanced analytics: volume per muscle group, 1-rep max trends, weekly
+   reports.
+3. Export workout history as CSV.
+4. Themes.
+5. In-app "Delete account" button (the privacy policy currently says to
+   email for deletion; Google Play requires an in-app option).
+6. Push to GitHub and publish to phones when you approve.
+
+============================================================
+NOTES
+============================================================
+- The emulator and dev server were left running because you were using them.
+- Earlier today: new tab bar, date tiles in the week strip, and the starry
+  background are all published to phones (app version 2.1.0).
