@@ -16,15 +16,28 @@ export class HttpError extends Error {
   }
 }
 
+// Lets the web build call these functions. Safe with '*': every request is
+// still checked by its Supabase token (or, for the webhook, its signature).
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 export function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...CORS, 'Content-Type': 'application/json' },
   });
 }
 
 export function handle(fn: (req: Request) => Promise<Response>) {
   return async (req: Request) => {
+    if (req.method === 'OPTIONS') {
+      // Allow whatever headers the client library asks to send.
+      const asked = req.headers.get('Access-Control-Request-Headers');
+      return new Response('ok', { headers: asked ? { ...CORS, 'Access-Control-Allow-Headers': asked } : CORS });
+    }
     if (req.method !== 'POST') return json(405, { error: 'Use POST.' });
     try {
       return await fn(req);

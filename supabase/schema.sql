@@ -346,6 +346,8 @@ create policy "Users read their own subscription"
   using (user_id = (select auth.uid()));
 revoke all on public.subscriptions from anon, authenticated;
 grant select on public.subscriptions to authenticated;
+-- Edge Functions write it with the service role.
+grant select, insert, update, delete on public.subscriptions to service_role;
 
 -- Webhook deliveries already handled, so a retried event is applied only once.
 create table if not exists public.razorpay_events (
@@ -354,6 +356,7 @@ create table if not exists public.razorpay_events (
 );
 alter table public.razorpay_events enable row level security;
 revoke all on public.razorpay_events from anon, authenticated;
+grant select, insert on public.razorpay_events to service_role;
 
 -- Premium = a paid period that hasn't ended yet. A cancelled subscription
 -- keeps premium until the end of the period that was paid for.
