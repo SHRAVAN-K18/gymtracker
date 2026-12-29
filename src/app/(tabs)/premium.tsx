@@ -6,7 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, Header, Screen } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
-import { cancelSubscription, FREE_TEMPLATE_LIMIT, PLANS, startCheckout, type Plan } from '@/lib/premium';
+import {
+  cancelSubscription,
+  FREE_TEMPLATE_LIMIT,
+  PLANS,
+  startCheckout,
+  TEST_CARD,
+  TEST_PAYMENTS,
+  type Plan,
+} from '@/lib/premium';
 import { usePremium } from '@/lib/premium-context';
 
 const FEATURES: { title: string; body: string; ready: boolean }[] = [
@@ -126,6 +134,23 @@ export default function PremiumScreen() {
 
         {!isPremium && (
           <>
+            {TEST_PAYMENTS && (
+              <Card style={styles.demoCard}>
+                <Text style={styles.statusEyebrow}>DEMO MODE</Text>
+                <Text style={styles.statusBody}>
+                  Payments run in Razorpay test mode. No real money is taken and real cards won&apos;t
+                  work. To try it, pay with this test card:
+                </Text>
+                <Text style={styles.demoCardNumber} selectable>
+                  {TEST_CARD.number}
+                </Text>
+                <Text style={styles.statusBody}>
+                  Expiry: {TEST_CARD.expiry} · CVV: {TEST_CARD.cvv}. If asked for a code, enter the one
+                  you receive. On a bank page, tap Success.
+                </Text>
+              </Card>
+            )}
+
             <View style={styles.plans}>
               {(Object.keys(PLANS) as Plan[]).map((key) => {
                 const option = PLANS[key];
@@ -190,6 +215,17 @@ const styles = StyleSheet.create({
   },
   statusCard: {
     gap: Spacing.sm,
+  },
+  demoCard: {
+    gap: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  demoCardNumber: {
+    color: Colors.text,
+    fontSize: FontSize.lg,
+    fontWeight: '700',
+    letterSpacing: 1.5,
   },
   statusEyebrow: {
     color: Colors.textMuted,

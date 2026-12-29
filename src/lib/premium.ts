@@ -13,10 +13,15 @@ export const PLANS: Record<Plan, { label: string; price: string; period: string;
   yearly: { label: 'Yearly', price: '₹799', period: 'year', note: 'Save 33%' },
 };
 
-// Off until Razorpay is approved and the payment functions are deployed.
 // While off: the Premium tab is hidden and free limits are not applied,
 // because nobody could pay to lift them.
-export const PAYMENTS_LIVE = false;
+export const PAYMENTS_LIVE = true;
+
+// Razorpay is in test mode: no real money moves and real cards are refused.
+// Shows a demo note with Razorpay's test card on the Premium screen.
+// Set to false when the live Razorpay keys go into Supabase.
+export const TEST_PAYMENTS = true;
+export const TEST_CARD = { number: '4718 6091 0820 4366', expiry: 'any future date', cvv: 'any 3 digits' };
 
 // Must match public.can_add_template() in supabase/schema.sql.
 export const FREE_TEMPLATE_LIMIT = 3;
