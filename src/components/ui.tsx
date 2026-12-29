@@ -13,14 +13,12 @@ import {
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { StarField } from '@/components/star-field';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 
-// Full-screen page with the star backdrop behind its content.
+// Full-screen page.
 export function Screen({ style, children, ...props }: ViewProps) {
   return (
     <View style={[styles.screen, style]} {...props}>
-      <StarField />
       {children}
     </View>
   );
