@@ -5,9 +5,9 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, useWindowDimensions, V
 // shooting star. White at low opacity so it never competes with content.
 // All animation runs on the native driver, and nothing here takes touches.
 
-const STAR_COUNT = 48;
-const TWINKLE_COUNT = 12;
-const SHOOTING_STARS = 2;
+const STAR_COUNT = 75;
+const TWINKLE_COUNT = 20;
+const SHOOTING_STARS = 4;
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -28,8 +28,8 @@ const STARS = (() => {
     key: i,
     x: next(),
     y: next(),
-    size: next() < 0.8 ? 1.5 : 2.5,
-    opacity: 0.12 + next() * 0.26,
+    size: next() < 0.75 ? 1.5 : 2.5,
+    opacity: 0.25 + next() * 0.35,
     twinkle: i < TWINKLE_COUNT,
   }));
 })();
@@ -62,7 +62,7 @@ export const StarField = memo(function StarField() {
       ))}
       {!reduceMotion &&
         Array.from({ length: SHOOTING_STARS }, (_, i) => (
-          <ShootingStar key={i} width={width} height={height} firstDelay={1500 + i * 4000} />
+          <ShootingStar key={i} width={width} height={height} firstDelay={1200 + i * 2500} />
         ))}
     </View>
   );
@@ -90,7 +90,7 @@ function Star({
       Animated.sequence([
         Animated.delay(rand(0, 3000)),
         Animated.timing(value, {
-          toValue: Math.min(opacity * 2.4, 0.8),
+          toValue: Math.min(opacity * 2, 0.95),
           duration,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: true,
@@ -150,7 +150,7 @@ function ShootingStar({
     let cancelled = false;
     progress.setValue(0);
     const animation = Animated.sequence([
-      Animated.delay(run === 0 ? firstDelay : rand(3500, 9000)),
+      Animated.delay(run === 0 ? firstDelay : rand(2500, 6500)),
       Animated.timing(progress, {
         toValue: 1,
         duration: streak.duration,
