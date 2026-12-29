@@ -192,7 +192,7 @@ export default function ProfileScreen() {
   }
 
   async function sendEmail(kind: 'support' | 'suggestion') {
-    const subject = kind === 'support' ? 'GymTracker support' : 'GymTracker suggestion';
+    const subject = kind === 'support' ? 'StarLift support' : 'StarLift suggestion';
     const body =
       '\n\n---\n' +
       `App version: ${Constants.expoConfig?.version ?? 'unknown'}\n` +
@@ -377,7 +377,7 @@ export default function ProfileScreen() {
           </Pressable>
 
           <Text style={styles.version}>
-            GymTracker v{Constants.expoConfig?.version ?? '1.0.0'}
+            StarLift v{Constants.expoConfig?.version ?? '1.0.0'}
           </Text>
         </ScrollView>
       )}

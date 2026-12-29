@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-import { Button, Screen, TextField } from '@/components/ui';
+import { Button, PasswordField, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
@@ -63,11 +63,10 @@ export default function LoginScreen() {
             keyboardType="email-address"
           />
 
-          <TextField
+          <PasswordField
             placeholder="Password"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
             autoComplete="password"
           />
         </View>

@@ -1,11 +1,11 @@
-# GymTracker
+# StarLift
 
 A dark-themed workout tracker for Android, built with **React Native (Expo)** and **Supabase**.
 You log your sets as you train, follow your progress on charts, and reuse workout templates.
 A Premium subscription runs on **Razorpay**.
 
 <p align="center">
-  <img src="assets/images/logo.png" alt="GymTracker logo" width="120" />
+  <img src="assets/images/logo.png" alt="StarLift logo" width="120" />
 </p>
 
 ## Features

@@ -6,7 +6,7 @@
 // "draft" notice above each document.
 
 export const LEGAL_DETAILS = {
-  APP: 'GymTracker',
+  APP: 'StarLift',
   OWNER: 'Shravan Krishna',
   ADDRESS: 'No. 137, 2nd Main Road, Industrial Workers Layout, Shankar Nagar, Bengaluru, Karnataka 560096',
   EMAIL: 'starlift.support@gmail.com',

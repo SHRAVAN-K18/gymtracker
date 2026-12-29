@@ -155,7 +155,7 @@ async function release() {
     app.expo.version = version;
     fs.writeFileSync(APP_JSON, JSON.stringify(app, null, 2) + '\n');
   }
-  console.log(`\n📦 Releasing GymTracker ${version} (live: ${live.latest_version})\n`);
+  console.log(`\n📦 Releasing StarLift ${version} (live: ${live.latest_version})\n`);
 
   fs.writeFileSync(FINGERPRINT_FILE, fingerprint() + '\n');
   commitAndPush(`release ${version}: ${message}`);
@@ -192,7 +192,7 @@ async function release() {
   const { error: cfgErr } = await db.from('app_config').update(patch).eq('id', 1);
   if (cfgErr) fail(`APK uploaded, but app_config update failed: ${cfgErr.message}`);
 
-  console.log(`\n✅ GymTracker ${version} is live.`);
+  console.log(`\n✅ StarLift ${version} is live.`);
   console.log(`   Every installed app will show "New update out" on next open.`);
   console.log(`   Permanent download link for new users:\n   ${apkUrl}\n`);
 }

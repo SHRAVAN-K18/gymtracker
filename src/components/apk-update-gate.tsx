@@ -51,7 +51,7 @@ function clearOldApks(keep?: string) {
 
 async function openInstaller(file: File) {
   // Android shows its own "Do you want to update this app?" screen. The first
-  // time, it also asks the user to allow installs from GymTracker.
+  // time, it also asks the user to allow installs from StarLift.
   await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
     data: file.contentUri,
     type: APK_MIME,
@@ -166,7 +166,7 @@ export function ApkUpdateGate() {
           <Text style={styles.eyebrow}>{forced ? 'UPDATE REQUIRED' : 'UPDATE AVAILABLE'}</Text>
           <Text style={styles.title}>Version {config.latest_version}</Text>
           <Text style={styles.body}>
-            {config.message || 'A new version of GymTracker is available.'}
+            {config.message || 'A new version of StarLift is available.'}
           </Text>
 
           {downloading && (

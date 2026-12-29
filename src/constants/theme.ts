@@ -1,5 +1,5 @@
 /**
- * GymTracker design tokens.
+ * StarLift design tokens.
  * The app is dark-only by design (see app.json -> userInterfaceStyle).
  */
 

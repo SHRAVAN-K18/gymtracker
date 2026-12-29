@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { router } from 'expo-router';
+import { useState } from 'react';
 
 import { StarField } from '@/components/star-field';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -81,6 +82,43 @@ export function TextField({ style, ...props }: TextInputProps) {
       style={[styles.input, style]}
       {...props}
     />
+  );
+}
+
+// Password box with an eye button that shows or hides what you typed.
+export function PasswordField({ style, ...props }: Omit<TextInputProps, 'secureTextEntry'>) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <View>
+      <TextField
+        {...props}
+        secureTextEntry={!visible}
+        autoCapitalize="none"
+        autoCorrect={false}
+        style={[styles.passwordInput, style]}
+      />
+      <Pressable
+        onPress={() => setVisible((v) => !v)}
+        style={styles.eyeButton}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={visible ? 'Hide password' : 'Show password'}>
+        <EyeIcon crossed={visible} />
+      </Pressable>
+    </View>
+  );
+}
+
+// An eye drawn from plain Views (no icon package): an almond outline, a pupil,
+// and a slash when crossed. Open eye = tap to show, crossed = tap to hide.
+function EyeIcon({ crossed }: { crossed: boolean }) {
+  const color = Colors.textSecondary;
+  return (
+    <View style={styles.eyeBox}>
+      <View style={[styles.eyeOutline, { borderColor: color }]} />
+      <View style={[styles.eyePupil, { backgroundColor: color }]} />
+      {crossed && <View style={[styles.eyeSlash, { backgroundColor: color }]} />}
+    </View>
   );
 }
 
@@ -192,6 +230,45 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  passwordInput: {
+    paddingRight: 52,
+  },
+  eyeButton: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eyeBox: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eyeOutline: {
+    position: 'absolute',
+    width: 13,
+    height: 13,
+    borderWidth: 2,
+    borderTopLeftRadius: 13,
+    borderBottomRightRadius: 13,
+    transform: [{ rotate: '45deg' }],
+  },
+  eyePupil: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+  },
+  eyeSlash: {
+    position: 'absolute',
+    width: 22,
+    height: 2,
+    borderRadius: 1,
+    transform: [{ rotate: '-45deg' }],
   },
   screenTitle: {
     color: Colors.text,

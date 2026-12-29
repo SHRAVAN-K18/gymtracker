@@ -8,7 +8,7 @@ import {
   Text,
 } from 'react-native';
 
-import { Button, Screen, TextField } from '@/components/ui';
+import { Button, PasswordField, Screen } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
@@ -98,20 +98,16 @@ export default function ResetPasswordScreen() {
           <>
             <Text style={styles.title}>NEW PASSWORD</Text>
 
-            <TextField
+            <PasswordField
               placeholder="New password"
               value={password}
               onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
             />
 
-            <TextField
+            <PasswordField
               placeholder="Confirm new password"
               value={confirmPassword}
               onChangeText={setConfirmPassword}
-              secureTextEntry
-              autoCapitalize="none"
             />
 
             <Button

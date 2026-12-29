@@ -18,7 +18,7 @@ export function useAppUpdates() {
         await Updates.fetchUpdateAsync();
         prompted = true;
 
-        Alert.alert('Update available', 'A new version of GymTracker is ready.', [
+        Alert.alert('Update available', 'A new version of StarLift is ready.', [
           { text: 'Later', style: 'cancel' },
           { text: 'Restart now', onPress: () => Updates.reloadAsync() },
         ]);

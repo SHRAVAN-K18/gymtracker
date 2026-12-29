@@ -2,7 +2,7 @@ import { Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Screen, TextField } from '@/components/ui';
+import { Button, PasswordField, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
@@ -68,11 +68,10 @@ export default function SignupScreen() {
             autoComplete="email"
             keyboardType="email-address"
           />
-          <TextField
+          <PasswordField
             placeholder="Password (min. 6 characters)"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
             autoComplete="password-new"
           />
         </View>
