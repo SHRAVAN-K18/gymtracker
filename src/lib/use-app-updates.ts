@@ -1,27 +1,23 @@
 import * as Updates from 'expo-updates';
 import { useEffect } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
 
+// Downloads over-the-air updates quietly. A downloaded update is used the next
+// time the app starts, so there is no "restart now" prompt.
 export function useAppUpdates() {
   useEffect(() => {
     if (__DEV__ || !Updates.isEnabled) return;
 
     // expo-updates always serves the NEWEST update for this APK's version, so
     // an app that missed several updates jumps straight to the latest one.
-    let prompted = false;
+    let fetched = false;
     const check = async () => {
-      if (prompted) return;
+      if (fetched) return;
       try {
         const result = await Updates.checkForUpdateAsync();
         if (!result.isAvailable) return;
-
         await Updates.fetchUpdateAsync();
-        prompted = true;
-
-        Alert.alert('Update available', 'A new version of StarLift is ready.', [
-          { text: 'Later', style: 'cancel' },
-          { text: 'Restart now', onPress: () => Updates.reloadAsync() },
-        ]);
+        fetched = true;
       } catch (error) {
         console.log('Update check failed:', error);
       }

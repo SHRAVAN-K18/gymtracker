@@ -135,7 +135,7 @@ export function ApkUpdateGate() {
     } catch {
       setPhase({
         kind: 'error',
-        message: 'Download failed. Check your connection and try again.',
+        message: "Couldn't download. Check your internet.",
       });
     } finally {
       busy.current = false;
@@ -154,7 +154,7 @@ export function ApkUpdateGate() {
       ? Math.round(phase.progress * 100)
       : null;
 
-  let buttonLabel = 'UPDATE NOW';
+  let buttonLabel = 'UPDATE';
   if (downloading) buttonLabel = percent === null ? 'DOWNLOADING…' : `DOWNLOADING ${percent}%`;
   else if (phase.kind === 'ready') buttonLabel = 'INSTALL';
   else if (phase.kind === 'error') buttonLabel = 'TRY AGAIN';
@@ -163,11 +163,9 @@ export function ApkUpdateGate() {
     <Modal transparent visible animationType="fade" statusBarTranslucent>
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <Text style={styles.eyebrow}>{forced ? 'UPDATE REQUIRED' : 'UPDATE AVAILABLE'}</Text>
-          <Text style={styles.title}>Version {config.latest_version}</Text>
-          <Text style={styles.body}>
-            {config.message || 'A new version of StarLift is available.'}
-          </Text>
+          <Text style={styles.eyebrow}>{forced ? 'UPDATE NEEDED' : 'NEW VERSION'}</Text>
+          <Text style={styles.title}>StarLift {config.latest_version}</Text>
+          {!!config.message && <Text style={styles.body}>{config.message}</Text>}
 
           {downloading && (
             <View style={styles.track}>
@@ -175,13 +173,8 @@ export function ApkUpdateGate() {
             </View>
           )}
 
-          <Text style={styles.note}>
-            {phase.kind === 'error'
-              ? phase.message
-              : phase.kind === 'ready'
-                ? 'Tap Install on the next screen.'
-                : 'Your workouts are kept when you update.'}
-          </Text>
+          {phase.kind === 'error' && <Text style={styles.note}>{phase.message}</Text>}
+          {phase.kind === 'ready' && <Text style={styles.note}>Tap Install on the next screen.</Text>}
 
           <Pressable
             disabled={downloading}
@@ -195,7 +188,7 @@ export function ApkUpdateGate() {
 
           {!forced && !downloading && (
             <Pressable onPress={() => setDismissed(true)} hitSlop={10} style={styles.later}>
-              <Text style={styles.laterText}>Later</Text>
+              <Text style={styles.laterText}>Not now</Text>
             </Pressable>
           )}
         </View>
