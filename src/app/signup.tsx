@@ -1,7 +1,8 @@
 import { Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AuthBrand } from '@/components/auth-brand';
 import { Button, PasswordField, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
@@ -54,9 +55,15 @@ export default function SignupScreen() {
   return (
     <Screen>
       <KeyboardAvoidingView
-        style={styles.container}
+        style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Text style={styles.title}>CREATE ACCOUNT</Text>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+        <AuthBrand />
+
+        <Text style={styles.title}>Create your account</Text>
 
         <View style={styles.form}>
           <TextField placeholder="Name" value={name} onChangeText={setName} />
@@ -91,6 +98,7 @@ export default function SignupScreen() {
         </Text>
 
         <Button label="Already have an account? Log in" variant="ghost" onPress={() => router.back()} />
+        </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -108,17 +116,21 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textDecorationLine: 'underline',
   },
-  container: {
+  flex: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: Spacing.lg,
     gap: Spacing.md,
   },
   title: {
     color: Colors.text,
-    fontSize: FontSize.xxl,
-    fontWeight: '800',
-    marginBottom: Spacing.sm,
+    fontSize: FontSize.lg,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: Spacing.xs,
   },
   form: {
     gap: Spacing.sm,

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Screen } from '@/components/ui';
@@ -11,8 +11,15 @@ export default function LandingScreen() {
   return (
     <Screen style={[styles.container, { paddingTop: insets.top + Spacing.xxl }]}>
       <View style={styles.hero}>
-        <Text style={styles.title}>GYMTRACKER</Text>
-        <Text style={styles.subtitle}>Log your sets and see your progress.</Text>
+        <Image
+          source={require('../../assets/images/logo-mark.png')}
+          style={styles.logo}
+          accessible={false}
+        />
+        <Text style={styles.title} accessibilityRole="header">
+          STARLIFT
+        </Text>
+        <Text style={styles.subtitle}>Log your lifts. Watch your progress.</Text>
       </View>
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + Spacing.lg }]}>
@@ -36,11 +43,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: Spacing.xxl,
   },
+  logo: {
+    width: 150,
+    height: 150,
+    marginBottom: Spacing.lg,
+  },
   title: {
     fontSize: FontSize.display,
     fontWeight: '800',
     color: Colors.text,
-    letterSpacing: 1,
+    letterSpacing: 6,
     marginBottom: Spacing.sm,
   },
   subtitle: {

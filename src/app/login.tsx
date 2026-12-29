@@ -2,14 +2,15 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
+import { AuthBrand } from '@/components/auth-brand';
 import { Button, PasswordField, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
@@ -49,21 +50,13 @@ export default function LoginScreen() {
   return (
     <Screen>
       <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.brand}>
-          <Image
-            source={require('../../assets/images/logo-mark.png')}
-            style={styles.logo}
-            accessibilityIgnoresInvertColors
-            accessible={false}
-          />
-          <Text style={styles.appName} accessibilityRole="header">
-            STARLIFT
-          </Text>
-          <Text style={styles.tagline}>Log your lifts. Watch your progress.</Text>
-        </View>
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+        <AuthBrand />
 
         <Text style={styles.title}>Welcome back</Text>
 
@@ -102,47 +95,29 @@ export default function LoginScreen() {
           variant="ghost"
           onPress={() => router.push('/signup')}
         />
+        </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  flex: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: Spacing.lg,
     gap: Spacing.md,
   },
 
-  brand: {
-    alignItems: 'center',
-    marginBottom: Spacing.lg,
-  },
-
-  logo: {
-    width: 104,
-    height: 104,
-    marginBottom: Spacing.md,
-  },
-
-  appName: {
-    color: Colors.text,
-    fontSize: FontSize.xxl,
-    fontWeight: '800',
-    letterSpacing: 6,
-  },
-
-  tagline: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    marginTop: Spacing.xs,
-  },
 
   title: {
     color: Colors.text,
     fontSize: FontSize.lg,
     fontWeight: '700',
+    textAlign: 'center',
     marginBottom: Spacing.xs,
   },
 
