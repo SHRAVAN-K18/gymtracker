@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -51,7 +52,20 @@ export default function LoginScreen() {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Text style={styles.title}>LOG IN</Text>
+        <View style={styles.brand}>
+          <Image
+            source={require('../../assets/images/logo-mark.png')}
+            style={styles.logo}
+            accessibilityIgnoresInvertColors
+            accessible={false}
+          />
+          <Text style={styles.appName} accessibilityRole="header">
+            STARLIFT
+          </Text>
+          <Text style={styles.tagline}>Log your lifts. Watch your progress.</Text>
+        </View>
+
+        <Text style={styles.title}>Welcome back</Text>
 
         <View style={styles.form}>
           <TextField
@@ -101,11 +115,35 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
 
-  title: {
+  brand: {
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+  },
+
+  logo: {
+    width: 104,
+    height: 104,
+    marginBottom: Spacing.md,
+  },
+
+  appName: {
     color: Colors.text,
     fontSize: FontSize.xxl,
     fontWeight: '800',
-    marginBottom: Spacing.sm,
+    letterSpacing: 6,
+  },
+
+  tagline: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    marginTop: Spacing.xs,
+  },
+
+  title: {
+    color: Colors.text,
+    fontSize: FontSize.lg,
+    fontWeight: '700',
+    marginBottom: Spacing.xs,
   },
 
   form: {

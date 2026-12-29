@@ -5,8 +5,8 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, useWindowDimensions, V
 // shooting star. White at low opacity so it never competes with content.
 // All animation runs on the native driver, and nothing here takes touches.
 
-const STAR_COUNT = 26;
-const TWINKLE_COUNT = 7;
+const STAR_COUNT = 48;
+const TWINKLE_COUNT = 12;
 const SHOOTING_STARS = 2;
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
