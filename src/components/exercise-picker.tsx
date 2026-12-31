@@ -117,9 +117,7 @@ const styles = StyleSheet.create({
   search: { marginBottom: Spacing.md },
   row: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: 16,
     marginBottom: Spacing.sm,
     flexDirection: 'row',

@@ -13,7 +13,7 @@ const ICONS: Record<string, ComponentType<{ color: string }>> = {
 };
 
 // Bottom navigation. Tabs are peers, so switching is instant: the active tab is
-// shown by a white icon and label, with no sliding or bouncing highlight.
+// shown by a green icon and label, with no sliding or bouncing highlight.
 export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
   return (
     <View
@@ -40,7 +40,7 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
             accessibilityState={{ selected: focused }}
             accessibilityLabel={label}>
             <View style={styles.iconSlot}>
-              <Icon color={focused ? Colors.text : Colors.textMuted} />
+              <Icon color={focused ? Colors.accent : Colors.textMuted} />
             </View>
             <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
               {label}
@@ -56,7 +56,7 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: Colors.surface,
+    backgroundColor: '#111111',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Colors.border,
     paddingTop: Spacing.sm,
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   labelActive: {
-    color: Colors.text,
+    color: Colors.accent,
     fontWeight: '700',
   },
   // A short bar under the active label, so the state doesn't rely on colour alone.
@@ -91,6 +91,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   markerActive: {
-    backgroundColor: Colors.text,
+    backgroundColor: Colors.accent,
   },
 });

@@ -191,14 +191,14 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
   },
   button: {
     borderRadius: Radius.md,
+    minHeight: 56,
     paddingVertical: 16,
+    paddingHorizontal: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -207,12 +207,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
   },
   buttonSecondary: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceElevated,
   },
   buttonGhost: {
     backgroundColor: 'transparent',
+    minHeight: 44,
     paddingVertical: 10,
   },
   buttonDisabled: {
@@ -222,7 +221,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   buttonText: {
-    fontSize: FontSize.md,
+    fontSize: FontSize.lg - 1,
     fontWeight: '700',
   },
   buttonTextPrimary: {
@@ -232,13 +231,13 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   input: {
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.surfaceElevated,
     color: Colors.text,
-    padding: 16,
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderRadius: Radius.md,
     fontSize: FontSize.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
   passwordInput: {
     paddingRight: 52,
@@ -281,8 +280,9 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     color: Colors.text,
-    fontSize: FontSize.xxl,
-    fontWeight: '800',
+    fontSize: FontSize.display,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   header: {
     flexDirection: 'row',
@@ -311,10 +311,11 @@ const styles = StyleSheet.create({
     flex: 1,
     color: Colors.text,
     fontSize: FontSize.xl,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   headerTitleLarge: {
-    fontSize: FontSize.xxl,
+    fontSize: FontSize.display,
+    letterSpacing: -0.5,
   },
   subtitle: {
     color: Colors.textSecondary,
@@ -325,8 +326,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyStateText: {
-    color: Colors.textMuted,
-    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    fontSize: FontSize.md,
+    lineHeight: 22,
     textAlign: 'center',
   },
   emptyStateAction: {
@@ -339,3 +341,61 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
+// Small drawn icons (no icon package), so arrows and marks match everywhere.
+export function Chevron({
+  direction = 'right',
+  color = Colors.textMuted,
+  size = 9,
+}: {
+  direction?: 'right' | 'left' | 'down';
+  color?: string;
+  size?: number;
+}) {
+  const rotate = direction === 'right' ? '45deg' : direction === 'left' ? '-135deg' : '135deg';
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={{
+        width: size,
+        height: size,
+        borderRightWidth: 2,
+        borderTopWidth: 2,
+        borderColor: color,
+        transform: [{ rotate }],
+      }}
+    />
+  );
+}
+
+export function CheckMark({ color = Colors.accent }: { color?: string }) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={{
+        width: 7,
+        height: 13,
+        marginBottom: 3,
+        borderRightWidth: 2.5,
+        borderBottomWidth: 2.5,
+        borderColor: color,
+        transform: [{ rotate: '45deg' }],
+      }}
+    />
+  );
+}
+
+export function CloseMark({ color = Colors.textSecondary }: { color?: string }) {
+  const bar = { position: 'absolute' as const, width: 14, height: 2, borderRadius: 1, backgroundColor: color };
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[bar, { transform: [{ rotate: '45deg' }] }]} />
+      <View style={[bar, { transform: [{ rotate: '-45deg' }] }]} />
+    </View>
+  );
+}

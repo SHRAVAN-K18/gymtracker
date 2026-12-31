@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Colors.text,
+    backgroundColor: Colors.accent,
     marginTop: 7,
   },
   featureText: {
@@ -266,16 +266,15 @@ const styles = StyleSheet.create({
   },
   plan: {
     flex: 1,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: 2,
+    borderColor: Colors.surface,
     backgroundColor: Colors.surface,
     gap: 4,
   },
   planSelected: {
-    backgroundColor: Colors.surfaceElevated,
-    borderColor: Colors.text,
+    borderColor: Colors.accent,
   },
   planLabel: {
     color: Colors.textSecondary,

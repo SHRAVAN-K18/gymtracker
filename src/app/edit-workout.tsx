@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, Header, LoadingState, Screen, TextField } from '@/components/ui';
+import { Button, Card, Chevron, CloseMark, Header, LoadingState, Screen, TextField } from '@/components/ui';
 import { ExercisePicker } from '@/components/exercise-picker';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { toKey } from '@/lib/dates';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -366,7 +366,7 @@ export default function EditWorkoutScreen() {
                 style={styles.dateStep}
                 accessibilityRole="button"
                 accessibilityLabel="Previous day">
-                <Text style={styles.dateStepText}>‹</Text>
+                <Chevron direction="left" color={Colors.text} size={11} />
               </Pressable>
               <Text style={styles.dateText} accessibilityLiveRegion="polite">
                 {formatLongDate(date)}
@@ -377,10 +377,10 @@ export default function EditWorkoutScreen() {
                 style={styles.dateStep}
                 accessibilityRole="button"
                 accessibilityLabel="Next day">
-                <Text
-                  style={[styles.dateStepText, date >= toKey(new Date()) && styles.dateStepDisabled]}>
-                  ›
-                </Text>
+                <Chevron
+                  color={date >= toKey(new Date()) ? Colors.border : Colors.text}
+                  size={11}
+                />
               </Pressable>
             </View>
           </View>
@@ -396,7 +396,7 @@ export default function EditWorkoutScreen() {
                   onPress={() => confirmRemoveExercise(ex)}
                   style={styles.removeTarget}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove `}>
+                  accessibilityLabel={`Remove ${ex.name}`}>
                   <Text style={styles.removeExercise}>Remove</Text>
                 </Pressable>
               </View>
@@ -427,8 +427,8 @@ export default function EditWorkoutScreen() {
                     style={styles.deleteCol}
                     onPress={() => removeSet(ex.exerciseId, set.key)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove set `}>
-                    <Text style={styles.deleteText}>×</Text>
+                    accessibilityLabel={`Remove set ${index + 1}`}>
+                    <CloseMark />
                   </Pressable>
                 </View>
               ))}
@@ -515,9 +515,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
+    borderRadius: Radius.md,
   },
   dateStep: {
     width: 52,

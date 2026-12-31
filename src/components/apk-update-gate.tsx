@@ -67,7 +67,8 @@ export function ApkUpdateGate() {
 
   // Fixed inside the APK at build time (it equals the app version). It is null
   // in Expo Go and dev builds, so nothing shows there.
-  const current = Updates.runtimeVersion;
+  // Expo Go 57 does report a runtime version, so also skip in dev mode.
+  const current = __DEV__ ? null : Updates.runtimeVersion;
 
   const check = useCallback(async () => {
     if (!current) return;

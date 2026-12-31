@@ -37,7 +37,7 @@ export function BodyWeightCard() {
       accessibilityLabel="Open body weight log">
       <View style={styles.topRow}>
         <Text style={styles.title}>Body weight</Text>
-        <Text style={styles.link}>{latest ? 'Log ›' : '+ Log'}</Text>
+        <Text style={styles.link}>Log</Text>
       </View>
 
       {loading ? (
@@ -77,9 +77,7 @@ export function BodyWeightCard() {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
   },
   pressed: { opacity: 0.85 },
@@ -89,7 +87,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: { color: Colors.text, fontSize: FontSize.lg, fontWeight: '700' },
-  link: { color: Colors.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
+  link: { color: Colors.accent, fontSize: FontSize.md, fontWeight: '600' },
   empty: { color: Colors.textMuted, fontSize: FontSize.sm, marginTop: Spacing.sm },
   valueRow: {
     flexDirection: 'row',

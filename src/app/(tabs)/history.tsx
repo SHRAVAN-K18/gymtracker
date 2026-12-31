@@ -144,7 +144,7 @@ function SessionCard({
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`,  exercises,  sets`}>
+        accessibilityLabel={`${formatDate(session.workout_date)}, ${exerciseNames.length} exercises, ${totalSets} sets`}>
         <View style={styles.cardHeaderText}>
           <Text style={styles.date}>{formatDate(session.workout_date)}</Text>
           <Text style={styles.summary}>
@@ -152,7 +152,7 @@ function SessionCard({
             {totalSets} {totalSets === 1 ? 'set' : 'sets'}
           </Text>
         </View>
-        <Text style={styles.chevron}>{open ? '▾' : '▸'}</Text>
+        <View style={[styles.chevron, open && styles.chevronOpen]} />
       </Pressable>
 
       {open && (
@@ -263,9 +263,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     marginBottom: Spacing.sm,
     overflow: 'hidden',
   },
@@ -287,10 +285,18 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     marginTop: 2,
   },
+  // Drawn chevron: points right when closed, down when open.
   chevron: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.lg,
-    marginLeft: Spacing.sm,
+    width: 9,
+    height: 9,
+    marginRight: 4,
+    borderRightWidth: 2,
+    borderTopWidth: 2,
+    borderColor: Colors.textMuted,
+    transform: [{ rotate: '45deg' }],
+  },
+  chevronOpen: {
+    transform: [{ rotate: '135deg' }],
   },
   cardBody: {
     paddingHorizontal: Spacing.md,
@@ -319,9 +325,8 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radius.pill,
     minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',

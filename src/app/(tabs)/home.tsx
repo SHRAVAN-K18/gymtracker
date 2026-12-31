@@ -58,7 +58,6 @@ export default function HomeScreen() {
   const initial = (fullName || session?.user.email || 'G').charAt(0).toUpperCase();
 
   const weekStreak = calculateWeekStreak(sessions);
-  const lastSession = sessions[0];
 
   const insights = useMemo(() => {
     const today = new Date();
@@ -171,10 +170,10 @@ export default function HomeScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
-              {formatWeekday()}
-            </Text>
             <Text style={styles.date}>{formatToday()}</Text>
+            <Text style={styles.greeting} numberOfLines={1} accessibilityRole="header">
+              {greeting()}
+            </Text>
           </View>
           <Pressable
             style={styles.avatar}
@@ -208,7 +207,29 @@ export default function HomeScreen() {
           </>
         ) : (
           <>
-            <Card>
+            <Card style={styles.weekCard}>
+              <View style={styles.weekTop}>
+                <View style={styles.weekMain}>
+                  <Text style={styles.weekCount}>{insights.thisWeek}</Text>
+                  <Text style={styles.weekCountLabel}>
+                    {insights.thisWeek === 1 ? 'workout' : 'workouts'}
+                    {'\n'}this week
+                  </Text>
+                </View>
+                <View style={styles.weekStats}>
+                  <View style={styles.weekStat}>
+                    <Text style={styles.weekStatValue}>
+                      {weekStreak} {weekStreak === 1 ? 'week' : 'weeks'}
+                    </Text>
+                    <Text style={styles.weekStatLabel}>streak</Text>
+                  </View>
+                  <View style={styles.weekStat}>
+                    <Text style={styles.weekStatValue}>{insights.thisMonth}</Text>
+                    <Text style={styles.weekStatLabel}>this month</Text>
+                  </View>
+                </View>
+              </View>
+
               <View style={styles.weekRow}>
                 {insights.week.map((day) => (
                   <View
@@ -223,16 +244,15 @@ export default function HomeScreen() {
                     </Text>
                     <View
                       style={[
-                        styles.dayTile,
-                        day.trained && styles.dayTileTrained,
-                        day.isToday && !day.trained && styles.dayTileToday,
-                        day.isFuture && styles.dayTileFuture,
+                        styles.dayDot,
+                        day.trained && styles.dayDotTrained,
+                        day.isToday && !day.trained && styles.dayDotToday,
                       ]}>
                       <Text
                         style={[
                           styles.dayDate,
+                          day.isFuture && styles.dayDateFuture,
                           day.trained && styles.dayDateTrained,
-                          day.isToday && !day.trained && styles.dayDateToday,
                         ]}>
                         {day.date}
                       </Text>
@@ -240,90 +260,89 @@ export default function HomeScreen() {
                   </View>
                 ))}
               </View>
-
-              <Text style={styles.weekSummary}>
-                {summaryLine(insights.thisMonth, weekStreak)}
-              </Text>
             </Card>
 
             {startBlock}
 
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Templates</Text>
+                <Text style={styles.sectionTitle} accessibilityRole="header">
+                  Templates
+                </Text>
                 <Pressable
                   onPress={() =>
                     PAYMENTS_LIVE && !isPremium && templates.length >= FREE_TEMPLATE_LIMIT
                       ? showUpgrade(TEMPLATE_LIMIT_MESSAGE)
                       : router.push('/template-edit' as Href)
                   }
-                  hitSlop={10}
+                  style={styles.linkTarget}
                   accessibilityRole="button"
                   accessibilityLabel="Create a template">
-                  <Text style={styles.link}>+ New</Text>
+                  <Text style={styles.link}>New</Text>
                 </Pressable>
               </View>
 
               {templates.length === 0 ? (
-                <Text style={styles.emptyText}>
-                  Save a routine you repeat, like Push Day, and start it in one tap.
-                </Text>
-              ) : (
-                <Card style={styles.templateCard}>
-                  {templates.map((template, index) => (
-                    <View key={template.id}>
-                      {index > 0 && <View style={styles.rowRule} />}
-                      <View style={styles.templateRow}>
-                        <Pressable
-                          style={styles.templateText}
-                          onPress={() =>
-                            router.push(`/template-edit?templateId=${template.id}` as Href)
-                          }
-                          accessibilityRole="button"
-                          accessibilityLabel={`Edit ${template.name}`}>
-                          <Text style={styles.templateName} numberOfLines={1}>
-                            {template.name}
-                          </Text>
-                          <Text style={styles.templateMeta} numberOfLines={1}>
-                            {template.exercises.length === 0
-                              ? 'No exercises'
-                              : template.exercises.map((e) => e.name).join(', ')}
-                          </Text>
-                        </Pressable>
-                        <Button
-                          label="Start"
-                          variant="secondary"
-                          style={styles.templateStart}
-                          loading={starting === template.id}
-                          onPress={() => startWorkout(template)}
-                        />
-                      </View>
-                    </View>
-                  ))}
+                <Card>
+                  <Text style={styles.emptyText}>
+                    Save a routine you repeat, like Push Day, and start it in one tap.
+                  </Text>
                 </Card>
+              ) : (
+                templates.map((template) => (
+                  <Card key={template.id} style={styles.templateCard}>
+                    <Pressable
+                      style={styles.templateText}
+                      onPress={() => router.push(`/template-edit?templateId=${template.id}` as Href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${template.name}`}>
+                      <Text style={styles.templateName} numberOfLines={1}>
+                        {template.name}
+                      </Text>
+                      <Text style={styles.templateMeta} numberOfLines={1}>
+                        {template.exercises.length === 0
+                          ? 'No exercises'
+                          : `${template.exercises.length} ${
+                              template.exercises.length === 1 ? 'exercise' : 'exercises'
+                            } · ${template.exercises.map((e) => e.name).join(', ')}`}
+                      </Text>
+                    </Pressable>
+                    <Button
+                      label="Start"
+                      variant="secondary"
+                      style={styles.templateStart}
+                      loading={starting === template.id}
+                      onPress={() => startWorkout(template)}
+                      accessibilityLabel={`Start ${template.name}`}
+                    />
+                  </Card>
+                ))
               )}
             </View>
 
-            {/* Recent workout */}
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Recent workout</Text>
+                <Text style={styles.sectionTitle} accessibilityRole="header">
+                  Recent workouts
+                </Text>
                 {sessions.length > 0 && (
                   <Pressable
                     onPress={() => router.push('/history' as Href)}
-                    hitSlop={10}
+                    style={styles.linkTarget}
                     accessibilityRole="button"
                     accessibilityLabel="View full workout history">
-                    <Text style={styles.link}>History ›</Text>
+                    <Text style={styles.link}>See all</Text>
                   </Pressable>
                 )}
               </View>
 
-              {lastSession ? (
-                <RecentWorkout session={lastSession} />
+              {sessions.length > 0 ? (
+                sessions.slice(0, 3).map((item) => <RecentWorkout key={item.id} session={item} />)
               ) : (
                 <Card>
-                  <Text style={styles.emptyText}>No workouts yet.</Text>
+                  <Text style={styles.emptyText}>
+                    No workouts yet. Your sessions will show up here.
+                  </Text>
                 </Card>
               )}
             </View>
@@ -335,38 +354,29 @@ export default function HomeScreen() {
 }
 
 function RecentWorkout({ session }: { session: WorkoutSession }) {
-  const groups = groupByExercise(session);
-  const entries = Object.entries(groups);
-  const visible = entries.slice(0, 3);
-  const hidden = entries.length - visible.length;
+  const entries = Object.keys(groupByExercise(session));
+  const sets = session.workout_sets.length;
 
   return (
     <Pressable
       onPress={() => router.push('/history' as Href)}
       style={({ pressed }) => pressed && styles.pressed}
       accessibilityRole="button"
-      accessibilityLabel="Open workout history">
-      <Card>
-        <View style={styles.recentTop}>
+      accessibilityLabel={`${formatDate(session.workout_date)}, ${entries.length} exercises, ${sets} sets. Open history`}>
+      <Card style={styles.recentCard}>
+        <View style={styles.recentText}>
           <Text style={styles.recentDate}>{formatDate(session.workout_date)}</Text>
-          <Text style={styles.recentMeta}>
-            {entries.length} {entries.length === 1 ? 'exercise' : 'exercises'} ·{' '}
-            {session.workout_sets.length} {session.workout_sets.length === 1 ? 'set' : 'sets'}
+          <Text style={styles.recentMeta} numberOfLines={1}>
+            {entries.length} {entries.length === 1 ? 'exercise' : 'exercises'} · {sets}{' '}
+            {sets === 1 ? 'set' : 'sets'}
           </Text>
+          {entries.length > 0 && (
+            <Text style={styles.recentNames} numberOfLines={1}>
+              {entries.join(', ')}
+            </Text>
+          )}
         </View>
-
-        {visible.map(([name, sets]) => (
-          <View key={name} style={styles.exerciseRow}>
-            <Text style={styles.exerciseName} numberOfLines={1}>
-              {name}
-            </Text>
-            <Text style={styles.exerciseSets} numberOfLines={1}>
-              {sets.map((s) => `${s.weight}×${s.reps}`).join('  ')}
-            </Text>
-          </View>
-        ))}
-
-        {hidden > 0 && <Text style={styles.more}>+{hidden} more</Text>}
+        <View style={styles.chevron} />
       </Card>
     </Pressable>
   );
@@ -383,19 +393,20 @@ function groupByExercise(session: WorkoutSession) {
   return groups;
 }
 
-function formatWeekday() {
-  return new Date().toLocaleDateString(undefined, { weekday: 'long' });
-}
-
 function formatToday() {
-  return new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  return new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
 }
 
-// One plain line under the week strip instead of a row of big numbers.
-function summaryLine(thisMonth: number, weekStreak: number) {
-  const month = `  this month`;
-  if (weekStreak < 2) return month;
-  return ` · trained  weeks in a row`;
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 5) return 'Late session?';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
 function formatDate(dateStr: string) {
@@ -408,8 +419,6 @@ function formatDate(dateStr: string) {
   if (diffDays === 1) return 'Yesterday';
   return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
-
-const TILE = 36;
 
 const styles = StyleSheet.create({
   content: {
@@ -428,20 +437,14 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.md,
   },
   date: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    marginTop: 2,
+    color: Colors.textMuted,
+    fontSize: FontSize.md - 1,
   },
-  weekSummary: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    textAlign: 'center',
-    marginTop: Spacing.md,
-  },
-  name: {
+  greeting: {
     color: Colors.text,
-    fontSize: FontSize.xxl,
-    fontWeight: '800',
+    fontSize: FontSize.display - 2,
+    fontWeight: '700',
+    letterSpacing: -0.5,
     marginTop: 2,
   },
   avatar: {
@@ -449,8 +452,6 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -462,13 +463,57 @@ const styles = StyleSheet.create({
   avatarText: {
     color: Colors.text,
     fontSize: FontSize.lg,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   startBlock: {
-    marginTop: Spacing.md,
+    marginTop: Spacing.lg,
   },
   spinner: {
     height: 160,
+  },
+  weekCard: {
+    gap: Spacing.lg,
+  },
+  weekTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  weekMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 4,
+  },
+  weekCount: {
+    color: Colors.accent,
+    fontSize: 56,
+    lineHeight: 60,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -1,
+  },
+  weekCountLabel: {
+    color: Colors.text,
+    fontSize: FontSize.md,
+    fontWeight: '600',
+    lineHeight: 21,
+  },
+  weekStats: {
+    gap: Spacing.sm + 2,
+    alignItems: 'flex-end',
+  },
+  weekStat: {
+    alignItems: 'flex-end',
+  },
+  weekStatValue: {
+    color: Colors.text,
+    fontSize: FontSize.lg,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  weekStatLabel: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs + 1,
   },
   weekRow: {
     flexDirection: 'row',
@@ -476,7 +521,7 @@ const styles = StyleSheet.create({
   },
   dayColumn: {
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     flex: 1,
   },
   dayLabel: {
@@ -486,47 +531,40 @@ const styles = StyleSheet.create({
   },
   dayLabelToday: {
     color: Colors.text,
-    fontWeight: '800',
+    fontWeight: '700',
   },
-  // A rounded date tile: solid white once you've trained that day.
-  dayTile: {
-    minWidth: TILE,
-    minHeight: TILE + 6,
-    paddingHorizontal: 2,
-    borderRadius: Radius.sm + 2,
+  // A circle per day: solid green once you've trained that day.
+  dayDot: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: Colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayTileTrained: {
+  dayDotTrained: {
     backgroundColor: Colors.accent,
   },
-  dayTileToday: {
+  dayDotToday: {
     backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: Colors.text,
-  },
-  dayTileFuture: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderWidth: 2,
+    borderColor: Colors.accent,
   },
   dayDate: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.md,
+    color: Colors.text,
+    fontSize: FontSize.sm + 1,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
+  dayDateFuture: {
+    color: Colors.textMuted,
+  },
   dayDateTrained: {
     color: Colors.accentText,
-    fontWeight: '800',
-  },
-  dayDateToday: {
-    color: Colors.text,
   },
   section: {
-    marginTop: Spacing.lg,
-    gap: Spacing.sm,
+    marginTop: Spacing.xl,
+    gap: Spacing.sm + 2,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -535,81 +573,84 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: Colors.text,
-    fontSize: FontSize.lg,
+    fontSize: FontSize.xl,
     fontWeight: '700',
   },
+  linkTarget: {
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
   link: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
+    color: Colors.accent,
+    fontSize: FontSize.md,
     fontWeight: '600',
   },
-  recentTop: {
+  recentCard: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: Spacing.xs,
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+  },
+  recentText: {
+    flex: 1,
+    paddingRight: Spacing.md,
   },
   recentDate: {
     color: Colors.text,
-    fontSize: FontSize.md,
-    fontWeight: '700',
+    fontSize: FontSize.md + 1,
+    fontWeight: '600',
   },
   recentMeta: {
     color: Colors.textMuted,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.sm,
+    marginTop: 3,
   },
-  exerciseRow: {
-    marginTop: Spacing.sm,
-  },
-  exerciseName: {
-    color: Colors.text,
-    fontSize: FontSize.md,
-    fontWeight: '600',
-  },
-  exerciseSets: {
+  recentNames: {
     color: Colors.textSecondary,
     fontSize: FontSize.sm,
     marginTop: 2,
   },
-  more: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    marginTop: Spacing.sm,
+  // A right-pointing chevron: two borders of a square, turned 45 degrees.
+  chevron: {
+    width: 9,
+    height: 9,
+    borderRightWidth: 2,
+    borderTopWidth: 2,
+    borderColor: Colors.textMuted,
+    transform: [{ rotate: '45deg' }],
   },
   templateCard: {
-    paddingVertical: Spacing.xs,
-  },
-  templateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.md,
   },
   templateText: {
     flex: 1,
     paddingRight: Spacing.md,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   templateName: {
     color: Colors.text,
-    fontSize: FontSize.md,
+    fontSize: FontSize.md + 1,
     fontWeight: '600',
   },
   templateMeta: {
     color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    marginTop: 2,
+    fontSize: FontSize.sm,
+    marginTop: 3,
   },
   templateStart: {
-    paddingVertical: 8,
-    paddingHorizontal: Spacing.md,
-  },
-  rowRule: {
-    height: 1,
-    backgroundColor: Colors.border,
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radius.pill,
   },
   emptyText: {
-    color: Colors.textMuted,
-    fontSize: FontSize.sm,
-    lineHeight: 20,
+    color: Colors.textSecondary,
+    fontSize: FontSize.md,
+    lineHeight: 22,
   },
   errorCard: {
     gap: Spacing.sm,

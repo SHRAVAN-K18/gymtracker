@@ -4,7 +4,17 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RestTimer } from '@/components/rest-timer';
-import { Button, Card, EmptyState, Header, LoadingState, Screen, TextField } from '@/components/ui';
+import {
+  Button,
+  Card,
+  CheckMark,
+  Chevron,
+  EmptyState,
+  Header,
+  LoadingState,
+  Screen,
+  TextField,
+} from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth-context';
 import { friendlyError } from '@/lib/errors';
@@ -352,9 +362,7 @@ export default function ExercisesScreen() {
                             <Text style={styles.exerciseName}>{exercise.name}</Text>
                             <Text style={styles.muscle}>{exercise.muscle_group}</Text>
                           </View>
-                          <Text style={done ? styles.check : styles.arrow}>
-                            {done ? '✓' : '›'}
-                          </Text>
+                          {done ? <CheckMark /> : <Chevron />}
                         </Pressable>
                       );
                     })}
@@ -381,16 +389,13 @@ export default function ExercisesScreen() {
                 accessibilityLabel={`${item.name}${done ? ', logged' : ''}`}
                 accessibilityHint={isCustom ? 'Long press to delete this custom exercise' : undefined}>
                 <View style={styles.exerciseText}>
-                  <Text style={styles.exerciseName}>
-                    {item.name}
-                    {done && <Text style={styles.check}>  ✓</Text>}
-                  </Text>
+                  <Text style={styles.exerciseName}>{item.name}</Text>
                   <Text style={styles.muscle}>
                     {item.muscle_group}
                     {isCustom ? ' · Custom · hold to delete' : ''}
                   </Text>
                 </View>
-                <Text style={styles.arrow}>›</Text>
+                {done ? <CheckMark /> : <Chevron />}
               </Pressable>
             );
           }}
@@ -481,22 +486,22 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   chip: {
-    borderWidth: 1,
-    borderColor: Colors.border,
+    minHeight: 40,
+    justifyContent: 'center',
+    backgroundColor: Colors.surfaceElevated,
     borderRadius: Radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
   },
   chipActive: {
-    backgroundColor: Colors.surfaceElevated,
-    borderColor: Colors.text,
+    backgroundColor: Colors.accent,
   },
   chipText: {
-    color: Colors.textSecondary,
+    color: Colors.text,
     fontSize: FontSize.sm,
+    fontWeight: '600',
   },
   chipTextActive: {
-    color: Colors.text,
+    color: Colors.accentText,
     fontWeight: '700',
   },
   search: {
@@ -504,10 +509,8 @@ const styles = StyleSheet.create({
   },
   exercise: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
     padding: 16,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     marginBottom: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',

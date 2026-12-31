@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RestTimer } from '@/components/rest-timer';
-import { Button, Header, Screen, TextField } from '@/components/ui';
+import { Button, CloseMark, Header, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { friendlyError } from '@/lib/errors';
 import { useRestTimer } from '@/lib/rest-timer-context';
@@ -211,7 +211,7 @@ export default function LogExerciseScreen() {
                 onPress={() => removeSet(set.key)}
                 accessibilityRole="button"
                 accessibilityLabel={sets.length === 1 ? 'Clear set' : `Remove set ${index + 1}`}>
-                <Text style={styles.deleteText}>×</Text>
+                <CloseMark />
               </Pressable>
             </View>
           );

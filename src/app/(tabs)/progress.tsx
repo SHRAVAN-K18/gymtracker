@@ -96,7 +96,7 @@ function GroupCard({ group }: { group: Group }) {
             {totalPrs === 1 ? 'PR' : 'PRs'}
           </Text>
         </View>
-        <Text style={styles.open}>All ›</Text>
+        <Text style={styles.open}>See all</Text>
       </Pressable>
 
       <SwipeCarousel
@@ -127,9 +127,7 @@ const styles = StyleSheet.create({
   emptyText: { color: Colors.textMuted, fontSize: FontSize.sm, lineHeight: 20 },
   card: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
   },
   topRow: {
@@ -144,6 +142,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   groupMeta: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
-  open: { color: Colors.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
+  open: { color: Colors.accent, fontSize: FontSize.md, fontWeight: '600' },
   recordLine: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: Spacing.sm },
 });

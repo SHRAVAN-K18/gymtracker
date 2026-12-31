@@ -101,9 +101,7 @@ function ExerciseGraphCard({ slide }: { slide: Slide }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
   },
   cardPressed: { opacity: 0.85 },

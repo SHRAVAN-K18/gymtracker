@@ -187,9 +187,7 @@ const styles = StyleSheet.create({
   empty: { color: Colors.textMuted, fontSize: FontSize.sm, lineHeight: 20 },
   list: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     paddingHorizontal: Spacing.md,
   },
   row: {

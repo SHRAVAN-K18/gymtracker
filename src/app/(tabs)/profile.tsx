@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, Header, LoadingState, Screen, TextField } from '@/components/ui';
+import { Button, Card, Chevron, Header, LoadingState, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
 import { deleteAccount } from '@/lib/account';
@@ -351,8 +351,9 @@ export default function ProfileScreen() {
                       : 'Log your weight'
                   }>
                   <Text style={styles.readOnlyText}>
-                    {profile?.weight_kg != null ? `${profile.weight_kg} ›` : 'Log ›'}
+                    {profile?.weight_kg != null ? `${profile.weight_kg}` : 'Log'}
                   </Text>
+                  <Chevron />
                 </Pressable>
               </View>
             </View>
@@ -378,7 +379,7 @@ export default function ProfileScreen() {
 
             {formError && <Text style={styles.formError}>{formError}</Text>}
             <Button
-              label={saved ? 'Saved ✓' : 'Save changes'}
+              label={saved ? 'Saved' : 'Save changes'}
               loading={saving}
               onPress={saveProfile}
             />
@@ -391,7 +392,7 @@ export default function ProfileScreen() {
                 onPress={() => router.push('/premium' as Href)}
                 accessibilityRole="button">
                 <Text style={styles.supportTitle}>{isPremium ? 'Your Premium plan' : 'StarLift Premium'}</Text>
-                <Text style={styles.arrow}>›</Text>
+                <Chevron />
               </Pressable>
             </Card>
           )}
@@ -399,12 +400,12 @@ export default function ProfileScreen() {
           <Card style={styles.supportCard}>
             <Pressable style={styles.supportRow} onPress={() => sendEmail('support')}>
               <Text style={styles.supportTitle}>Contact support</Text>
-              <Text style={styles.arrow}>›</Text>
+              <Chevron />
             </Pressable>
             <View style={styles.rule} />
             <Pressable style={styles.supportRow} onPress={() => sendEmail('suggestion')}>
               <Text style={styles.supportTitle}>Send a suggestion</Text>
-              <Text style={styles.arrow}>›</Text>
+              <Chevron />
             </Pressable>
           </Card>
 
@@ -469,11 +470,12 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   readOnly: {
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceElevated,
     borderRadius: Radius.md,
     padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   readOnlyText: { color: Colors.textSecondary, fontSize: FontSize.md },
   formError: { color: Colors.danger, fontSize: FontSize.sm },
@@ -481,15 +483,15 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
   chip: {
-    borderWidth: 1,
-    borderColor: Colors.border,
+    minHeight: 40,
+    justifyContent: 'center',
+    backgroundColor: Colors.surfaceElevated,
     borderRadius: Radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
   },
-  chipActive: { backgroundColor: Colors.surfaceElevated, borderColor: Colors.text },
-  chipText: { color: Colors.textSecondary, fontSize: FontSize.sm },
-  chipTextActive: { color: Colors.text, fontWeight: '700' },
+  chipActive: { backgroundColor: Colors.accent },
+  chipText: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '600' },
+  chipTextActive: { color: Colors.accentText, fontWeight: '700' },
   supportCard: { paddingVertical: Spacing.xs },
   supportRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.md },
   supportTitle: { flex: 1, color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },
