@@ -2,56 +2,48 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { useRestTimer } from '@/lib/rest-timer-context';
 
 const PRESETS = [60, 90, 120, 180];
 
-export type RestTimerState = ReturnType<typeof useRestTimer>;
-
-// Counts down from an end timestamp, so it stays correct even if renders are delayed.
-export function useRestTimer() {
-  const [length, setLength] = useState(90);
-  const [endsAt, setEndsAt] = useState<number | null>(null);
+// The countdown ticks inside this component only, so the screen around it
+// (and its text fields) doesn't redraw every second.
+export function RestTimer() {
+  const timer = useRestTimer();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (endsAt === null) return;
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [endsAt]);
+    if (timer.endsAt === null) return;
+    setNow(Date.now());
+    const interval = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(interval);
+  }, [timer.endsAt]);
 
-  const remaining = endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000));
-  const running = endsAt !== null && remaining > 0;
-  const finished = endsAt !== null && remaining === 0;
-
-  return {
-    length,
-    remaining,
-    running,
-    finished,
-    start(seconds = length) {
-      setLength(seconds);
-      setNow(Date.now());
-      setEndsAt(Date.now() + seconds * 1000);
-    },
-    addTime(seconds: number) {
-      setEndsAt((current) => (current === null ? current : current + seconds * 1000));
-    },
-    stop() {
-      setEndsAt(null);
-    },
-  };
-}
-
-export function RestTimer({ timer }: { timer: RestTimerState }) {
-  if (timer.running) {
+  if (timer.endsAt !== null) {
+    const remaining = Math.max(0, Math.ceil((timer.endsAt - now) / 1000));
     return (
       <View style={[styles.box, styles.boxActive]}>
-        <Text style={styles.label}>REST</Text>
-        <Text style={styles.time}>{formatTime(timer.remaining)}</Text>
-        <Pressable onPress={() => timer.addTime(30)} hitSlop={8} style={styles.action}>
+        <Text style={styles.label}>Rest</Text>
+        <Text
+          style={styles.time}
+          accessibilityLabel={`${remaining} seconds of rest left`}
+          accessibilityLiveRegion="polite">
+          {formatTime(remaining)}
+        </Text>
+        <Pressable
+          onPress={() => timer.addTime(30)}
+          hitSlop={8}
+          style={styles.action}
+          accessibilityRole="button"
+          accessibilityLabel="Add 30 seconds">
           <Text style={styles.actionText}>+30s</Text>
         </Pressable>
-        <Pressable onPress={timer.stop} hitSlop={8} style={styles.action}>
+        <Pressable
+          onPress={timer.stop}
+          hitSlop={8}
+          style={styles.action}
+          accessibilityRole="button"
+          accessibilityLabel="Skip rest">
           <Text style={styles.actionText}>Skip</Text>
         </Pressable>
       </View>
@@ -59,23 +51,27 @@ export function RestTimer({ timer }: { timer: RestTimerState }) {
   }
 
   return (
-    <View style={styles.box}>
-      <Text style={[styles.label, timer.finished && styles.labelDone]}>
-        {timer.finished ? 'REST DONE' : 'REST'}
+    <View style={[styles.box, timer.done && styles.boxDone]}>
+      <Text style={[styles.label, timer.done && styles.labelDone]}>
+        {timer.done ? 'Rest over' : 'Rest'}
       </Text>
       <View style={styles.presets}>
-        {PRESETS.map((seconds) => (
-          <Pressable
-            key={seconds}
-            onPress={() => timer.start(seconds)}
-            style={[styles.chip, timer.length === seconds && styles.chipSelected]}
-            accessibilityRole="button"
-            accessibilityLabel={`Start ${formatTime(seconds)} rest`}>
-            <Text style={[styles.chipText, timer.length === seconds && styles.chipTextSelected]}>
-              {formatTime(seconds)}
-            </Text>
-          </Pressable>
-        ))}
+        {PRESETS.map((seconds) => {
+          const selected = timer.length === seconds;
+          return (
+            <Pressable
+              key={seconds}
+              onPress={() => timer.start(seconds)}
+              hitSlop={{ top: 8, bottom: 8 }}
+              style={[styles.chip, selected && styles.chipSelected]}
+              accessibilityRole="button"
+              accessibilityLabel={`Start ${formatTime(seconds)} rest`}>
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                {formatTime(seconds)}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -98,10 +94,11 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    minHeight: 52,
+    minHeight: 56,
   },
   boxActive: { borderColor: Colors.text },
-  label: { color: Colors.textMuted, fontSize: FontSize.xs, fontWeight: '700', width: 72 },
+  boxDone: { borderColor: Colors.success },
+  label: { color: Colors.textMuted, fontSize: FontSize.sm, fontWeight: '700', width: 72 },
   labelDone: { color: Colors.success },
   time: {
     flex: 1,
@@ -110,15 +107,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  action: { paddingHorizontal: Spacing.sm },
+  action: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   actionText: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '700' },
   presets: { flex: 1, flexDirection: 'row', justifyContent: 'space-between' },
   chip: {
+    minHeight: 36,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radius.pill,
     paddingHorizontal: 10,
-    paddingVertical: 5,
   },
   chipSelected: { borderColor: Colors.textSecondary },
   chipText: { color: Colors.textSecondary, fontSize: FontSize.xs, fontWeight: '600' },

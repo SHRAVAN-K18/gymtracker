@@ -139,10 +139,10 @@ export function Header({
       {back && (
         <Pressable
           onPress={() => router.back()}
-          hitSlop={12}
+          style={styles.headerBack}
           accessibilityRole="button"
           accessibilityLabel="Go back">
-          <Text style={styles.headerBack}>‹</Text>
+          <View style={styles.backChevron} />
         </Pressable>
       )}
       <Text style={[styles.headerTitle, !back && styles.headerTitleLarge]} numberOfLines={1}>
@@ -157,10 +157,21 @@ export function Subtitle({ children }: { children: React.ReactNode }) {
   return <Text style={styles.subtitle}>{children}</Text>;
 }
 
-export function EmptyState({ label }: { label: string }) {
+export function EmptyState({
+  label,
+  actionLabel,
+  onAction,
+}: {
+  label: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
   return (
     <View style={styles.emptyState}>
       <Text style={styles.emptyStateText}>{label}</Text>
+      {actionLabel && onAction && (
+        <Button label={actionLabel} onPress={onAction} style={styles.emptyStateAction} />
+      )}
     </View>
   );
 }
@@ -279,9 +290,22 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   headerBack: {
-    color: Colors.text,
-    fontSize: 34,
-    marginRight: Spacing.sm,
+    width: 44,
+    height: 44,
+    marginLeft: -Spacing.sm,
+    marginRight: Spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // A left-pointing chevron: two borders of a square, turned 45 degrees.
+  backChevron: {
+    width: 13,
+    height: 13,
+    borderLeftWidth: 2.5,
+    borderBottomWidth: 2.5,
+    borderColor: Colors.text,
+    transform: [{ rotate: '45deg' }],
+    marginLeft: 4,
   },
   headerTitle: {
     flex: 1,
@@ -303,6 +327,11 @@ const styles = StyleSheet.create({
   emptyStateText: {
     color: Colors.textMuted,
     fontSize: FontSize.sm,
+    textAlign: 'center',
+  },
+  emptyStateAction: {
+    marginTop: Spacing.md,
+    alignSelf: 'stretch',
   },
   loadingState: {
     flex: 1,

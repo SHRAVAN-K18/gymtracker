@@ -23,9 +23,9 @@ export default function LandingScreen() {
       </View>
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + Spacing.lg }]}>
-        <Button label="LOG IN" onPress={() => router.push('/login')} />
+        <Button label="Log in" onPress={() => router.push('/login')} />
         <Button
-          label="CREATE ACCOUNT"
+          label="Create account"
           variant="secondary"
           onPress={() => router.push('/signup')}
         />

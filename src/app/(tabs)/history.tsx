@@ -1,11 +1,12 @@
 import { Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState, Header, LoadingState, Screen } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useWorkoutHistory } from '@/hooks/use-workout-history';
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { WorkoutSession } from '@/lib/types';
 
@@ -28,7 +29,10 @@ export default function HistoryScreen() {
     }, [reload])
   );
 
-  const groups = useMemo(() => groupByMonth(sessions), [sessions]);
+  const sections = useMemo(
+    () => groupByMonth(sessions).map((g) => ({ key: g.key, title: g.title, data: g.sessions })),
+    [sessions]
+  );
   const latestId = sessions[0]?.id;
 
   function isOpen(id: number) {
@@ -56,7 +60,7 @@ export default function HistoryScreen() {
               .select('id');
 
             if (error || !data || data.length === 0) {
-              Alert.alert('Error', error?.message ?? 'Could not delete this workout.');
+              Alert.alert('Could not delete', friendlyError(error, 'Could not delete this workout. Try again.'));
               return;
             }
             reload();
@@ -77,33 +81,40 @@ export default function HistoryScreen() {
       {loading && sessions.length === 0 ? (
         <LoadingState />
       ) : sessions.length === 0 ? (
-        <EmptyState label="No workouts logged yet." />
+        <EmptyState
+          label="No workouts logged yet. Your finished workouts show up here, grouped by month."
+          actionLabel="Start a workout"
+          onAction={() => router.navigate('/home' as Href)}
+        />
       ) : (
-        <ScrollView
+        // A virtualised list: only the months on screen are drawn.
+        <SectionList
+          sections={sections}
+          keyExtractor={(session) => String(session.id)}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: Spacing.xl }}>
-          {groups.map((group) => (
-            <View key={group.key} style={styles.group}>
-              <View style={styles.monthHeader}>
-                <Text style={styles.monthTitle}>{group.title}</Text>
-                <Text style={styles.monthCount}>
-                  {group.sessions.length} {group.sessions.length === 1 ? 'workout' : 'workouts'}
-                </Text>
-              </View>
-
-              {group.sessions.map((session) => (
-                <SessionCard
-                  key={session.id}
-                  session={session}
-                  open={isOpen(session.id)}
-                  onToggle={() => toggle(session.id)}
-                  onEdit={() => editSession(session)}
-                  onDelete={() => confirmDelete(session)}
-                />
-              ))}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={{ paddingBottom: Spacing.xl }}
+          renderSectionHeader={({ section }) => (
+            <View style={styles.monthHeader}>
+              <Text style={styles.monthTitle} accessibilityRole="header">
+                {section.title}
+              </Text>
+              <Text style={styles.monthCount}>
+                {section.data.length} {section.data.length === 1 ? 'workout' : 'workouts'}
+              </Text>
             </View>
-          ))}
-        </ScrollView>
+          )}
+          renderSectionFooter={() => <View style={styles.groupGap} />}
+          renderItem={({ item: session }) => (
+            <SessionCard
+              session={session}
+              open={isOpen(session.id)}
+              onToggle={() => toggle(session.id)}
+              onEdit={() => editSession(session)}
+              onDelete={() => confirmDelete(session)}
+            />
+          )}
+        />
       )}
     </Screen>
   );
@@ -128,7 +139,12 @@ function SessionCard({
 
   return (
     <View style={styles.card}>
-      <Pressable style={styles.cardHeader} onPress={onToggle}>
+      <Pressable
+        style={styles.cardHeader}
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`,  exercises,  sets`}>
         <View style={styles.cardHeaderText}>
           <Text style={styles.date}>{formatDate(session.workout_date)}</Text>
           <Text style={styles.summary}>
@@ -153,10 +169,14 @@ function SessionCard({
           ))}
 
           <View style={styles.actions}>
-            <Pressable style={styles.actionButton} onPress={onEdit}>
+            <Pressable style={styles.actionButton} onPress={onEdit} accessibilityRole="button">
               <Text style={styles.actionText}>Edit</Text>
             </Pressable>
-            <Pressable style={[styles.actionButton, styles.deleteButton]} onPress={onDelete}>
+            <Pressable
+              style={[styles.actionButton, styles.deleteButton]}
+              onPress={onDelete}
+              accessibilityRole="button"
+              accessibilityLabel="Delete workout">
               <Text style={[styles.actionText, styles.deleteText]}>Delete</Text>
             </Pressable>
           </View>
@@ -220,8 +240,8 @@ function formatLong(dateStr: string) {
 }
 
 const styles = StyleSheet.create({
-  group: {
-    marginBottom: Spacing.lg,
+  groupGap: {
+    height: Spacing.lg,
   },
   monthHeader: {
     flexDirection: 'row',
@@ -302,7 +322,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radius.sm,
-    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   actionText: {

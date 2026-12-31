@@ -18,7 +18,7 @@ import { useProfile } from '@/hooks/use-profile';
 import { useTemplates } from '@/hooks/use-templates';
 import { FREE_TEMPLATE_LIMIT, PAYMENTS_LIVE, showUpgrade, TEMPLATE_LIMIT_MESSAGE } from '@/lib/premium';
 import { usePremium } from '@/lib/premium-context';
-import { calculateStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
+import { calculateWeekStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
 import { useAuth } from '@/lib/auth-context';
 import { toKey } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
@@ -55,10 +55,9 @@ export default function HomeScreen() {
   const fullName =
     profile?.full_name?.trim() ||
     (session?.user.user_metadata?.full_name as string | undefined)?.trim();
-  const firstName = fullName ? fullName.split(' ')[0] : '';
   const initial = (fullName || session?.user.email || 'G').charAt(0).toUpperCase();
 
-  const streak = calculateStreak(sessions);
+  const weekStreak = calculateWeekStreak(sessions);
   const lastSession = sessions[0];
 
   const insights = useMemo(() => {
@@ -145,7 +144,7 @@ export default function HomeScreen() {
   const startBlock = (
     <View style={styles.startBlock}>
       <Button
-        label={insights.trainedToday ? 'START ANOTHER WORKOUT' : 'START WORKOUT'}
+        label={insights.trainedToday ? 'Start another workout' : 'Start workout'}
         loading={starting === 'blank'}
         onPress={() => startWorkout()}
       />
@@ -172,10 +171,10 @@ export default function HomeScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.date}>{formatToday()}</Text>
-            <Text style={styles.name} numberOfLines={1}>
-              {firstName ? `Hi, ${firstName}` : 'Dashboard'}
+            <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
+              {formatWeekday()}
             </Text>
+            <Text style={styles.date}>{formatToday()}</Text>
           </View>
           <Pressable
             style={styles.avatar}
@@ -203,7 +202,7 @@ export default function HomeScreen() {
             <Card style={styles.errorCard}>
               <Text style={styles.errorTitle}>Couldn't load your workouts</Text>
               <Text style={styles.errorText}>Check your connection and try again.</Text>
-              <Button label="TRY AGAIN" variant="secondary" onPress={reload} />
+              <Button label="Try again" variant="secondary" onPress={reload} />
             </Card>
             {startBlock}
           </>
@@ -242,15 +241,9 @@ export default function HomeScreen() {
                 ))}
               </View>
 
-              <View style={styles.rule} />
-
-              <View style={styles.statsRow}>
-                <Stat value={insights.thisWeek} label="This week" />
-                <View style={styles.verticalRule} />
-                <Stat value={streak} label="Day streak" />
-                <View style={styles.verticalRule} />
-                <Stat value={insights.thisMonth} label="This month" />
-              </View>
+              <Text style={styles.weekSummary}>
+                {summaryLine(insights.thisMonth, weekStreak)}
+              </Text>
             </Card>
 
             {startBlock}
@@ -298,7 +291,7 @@ export default function HomeScreen() {
                           </Text>
                         </Pressable>
                         <Button
-                          label="START"
+                          label="Start"
                           variant="secondary"
                           style={styles.templateStart}
                           loading={starting === template.id}
@@ -338,15 +331,6 @@ export default function HomeScreen() {
         )}
       </ScrollView>
     </Screen>
-  );
-}
-
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
   );
 }
 
@@ -399,10 +383,19 @@ function groupByExercise(session: WorkoutSession) {
   return groups;
 }
 
+function formatWeekday() {
+  return new Date().toLocaleDateString(undefined, { weekday: 'long' });
+}
+
 function formatToday() {
-  return new Date()
-    .toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
-    .toUpperCase();
+  return new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+}
+
+// One plain line under the week strip instead of a row of big numbers.
+function summaryLine(thisMonth: number, weekStreak: number) {
+  const month = `  this month`;
+  if (weekStreak < 2) return month;
+  return ` · trained  weeks in a row`;
 }
 
 function formatDate(dateStr: string) {
@@ -435,10 +428,15 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.md,
   },
   date: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-    letterSpacing: 1,
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    marginTop: 2,
+  },
+  weekSummary: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    textAlign: 'center',
+    marginTop: Spacing.md,
   },
   name: {
     color: Colors.text,
@@ -492,8 +490,9 @@ const styles = StyleSheet.create({
   },
   // A rounded date tile: solid white once you've trained that day.
   dayTile: {
-    width: TILE,
-    height: TILE + 6,
+    minWidth: TILE,
+    minHeight: TILE + 6,
+    paddingHorizontal: 2,
     borderRadius: Radius.sm + 2,
     backgroundColor: Colors.surfaceElevated,
     alignItems: 'center',
@@ -524,34 +523,6 @@ const styles = StyleSheet.create({
   },
   dayDateToday: {
     color: Colors.text,
-  },
-  rule: {
-    height: 1,
-    backgroundColor: Colors.border,
-    marginVertical: Spacing.md,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    color: Colors.text,
-    fontSize: FontSize.xxl,
-    fontWeight: '800',
-  },
-  statLabel: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    marginTop: Spacing.xs,
-  },
-  verticalRule: {
-    width: 1,
-    height: 32,
-    backgroundColor: Colors.border,
   },
   section: {
     marginTop: Spacing.lg,

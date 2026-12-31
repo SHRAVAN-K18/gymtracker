@@ -3,9 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { RestTimer } from '@/components/rest-timer';
 import { Button, Card, EmptyState, Header, LoadingState, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth-context';
+import { friendlyError } from '@/lib/errors';
+import { useRestTimer } from '@/lib/rest-timer-context';
 import { supabase } from '@/lib/supabase';
 import { loadTemplate } from '@/hooks/use-templates';
 import { Exercise, Template } from '@/lib/types';
@@ -15,6 +18,34 @@ const MUSCLE_GROUPS = [
   'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs',
   'Glutes', 'Abs', 'Calves', 'Forearms', 'Full Body',
 ];
+
+type LoggedRow = {
+  id: number;
+  exercise_id: number;
+  weight: number;
+  reps: number;
+  exercise: { name: string } | null;
+};
+
+type LoggedExercise = {
+  exerciseId: number;
+  name: string;
+  sets: { weight: number; reps: number }[];
+};
+
+function groupLogged(rows: LoggedRow[]): LoggedExercise[] {
+  const byId = new Map<number, LoggedExercise>();
+  for (const row of rows) {
+    const id = Number(row.exercise_id);
+    let entry = byId.get(id);
+    if (!entry) {
+      entry = { exerciseId: id, name: row.exercise?.name ?? 'Exercise', sets: [] };
+      byId.set(id, entry);
+    }
+    entry.sets.push({ weight: Number(row.weight), reps: Number(row.reps) });
+  }
+  return Array.from(byId.values());
+}
 
 export default function ExercisesScreen() {
   const insets = useSafeAreaInsets();
@@ -31,8 +62,10 @@ export default function ExercisesScreen() {
   const [finishing, setFinishing] = useState(false);
   const [summary, setSummary] = useState<FinishSummary | null>(null);
   const [template, setTemplate] = useState<Template | null>(null);
-  // Exercises that already have sets in this workout.
-  const [doneIds, setDoneIds] = useState<Set<number>>(new Set());
+  // What's been logged in this workout so far, in the order it was logged.
+  const [logged, setLogged] = useState<LoggedExercise[]>([]);
+  const doneIds = useMemo(() => new Set(logged.map((e) => e.exerciseId)), [logged]);
+  const rest = useRestTimer();
 
   const [showForm, setShowForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -47,17 +80,18 @@ export default function ExercisesScreen() {
     if (templateId) loadTemplate(Number(templateId)).then(setTemplate);
   }, [templateId]);
 
-  // Refresh the ✓ marks whenever we come back from logging an exercise.
+  // Refresh the logged summary and ✓ marks whenever we come back from logging an exercise.
   useFocusEffect(
     useCallback(() => {
       if (!sessionId) return;
       let active = true;
       supabase
         .from('workout_sets')
-        .select('exercise_id')
+        .select('id, exercise_id, weight, reps, exercise:exercises ( name )')
         .eq('session_id', Number(sessionId))
+        .order('id')
         .then(({ data }) => {
-          if (active) setDoneIds(new Set((data ?? []).map((row) => Number(row.exercise_id))));
+          if (active) setLogged(groupLogged((data ?? []) as unknown as LoggedRow[]));
         });
       return () => {
         active = false;
@@ -127,7 +161,7 @@ export default function ExercisesScreen() {
         'Could not add exercise',
         error?.code === '23505'
           ? 'You already have an exercise with that name.'
-          : (error?.message ?? 'Try again.')
+          : friendlyError(error)
       );
       return;
     }
@@ -159,7 +193,7 @@ export default function ExercisesScreen() {
               error.code === '23503' ? 'Exercise in use' : 'Error',
               error.code === '23503'
                 ? 'This exercise is part of your logged workouts, so it cannot be deleted.'
-                : error.message
+                : friendlyError(error)
             );
             return;
           }
@@ -218,16 +252,21 @@ export default function ExercisesScreen() {
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
       <Header
-        title="ADD EXERCISE"
+        title="Add exercise"
         right={
           <Pressable
             onPress={() => setShowForm((v) => !v)}
-            hitSlop={10}
-            accessibilityRole="button">
+            style={styles.newButtonTarget}
+            accessibilityRole="button"
+            accessibilityLabel={showForm ? 'Cancel new exercise' : 'Create a new exercise'}>
             <Text style={styles.newButton}>{showForm ? 'Cancel' : '+ New'}</Text>
           </Pressable>
         }
       />
+
+      <View style={styles.timer}>
+        <RestTimer />
+      </View>
 
       {showForm ? (
         <Card style={styles.form}>
@@ -246,6 +285,9 @@ export default function ExercisesScreen() {
               <Pressable
                 key={group}
                 onPress={() => setNewGroup(group)}
+                hitSlop={{ top: 4, bottom: 4 }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: newGroup === group }}
                 style={[styles.chip, newGroup === group && styles.chipActive]}>
                 <Text style={[styles.chipText, newGroup === group && styles.chipTextActive]}>
                   {group}
@@ -254,7 +296,7 @@ export default function ExercisesScreen() {
             ))}
           </View>
 
-          <Button label="SAVE" loading={saving} onPress={createExercise} />
+          <Button label="Save" loading={saving} onPress={createExercise} />
         </Card>
       ) : (
         <TextField
@@ -275,33 +317,69 @@ export default function ExercisesScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: Spacing.lg }}
           ListHeaderComponent={
-            template && !search.trim() ? (
+            search.trim() ? null : (
               <View>
-                <Text style={[styles.label, styles.listLabel]}>{template.name.toUpperCase()}</Text>
-                {template.exercises.map((exercise) => {
-                  const done = doneIds.has(exercise.id);
-                  return (
-                    <Pressable
-                      key={exercise.id}
-                      style={[styles.exercise, done && styles.exerciseDone]}
-                      onPress={() => selectExercise(exercise)}>
-                      <View style={styles.exerciseText}>
-                        <Text style={styles.exerciseName}>{exercise.name}</Text>
-                        <Text style={styles.muscle}>{exercise.muscle_group}</Text>
+                {logged.length > 0 && (
+                  <View style={styles.logged}>
+                    <Text style={[styles.label, styles.listLabel]}>THIS WORKOUT</Text>
+                    {logged.map((entry) => (
+                      <View key={entry.exerciseId} style={styles.loggedRow}>
+                        <Text style={styles.loggedName} numberOfLines={1}>
+                          {entry.name}
+                        </Text>
+                        <Text style={styles.loggedSets} numberOfLines={1}>
+                          {entry.sets.map((s) => `${s.weight}×${s.reps}`).join('  ')}
+                        </Text>
                       </View>
-                      <Text style={done ? styles.check : styles.arrow}>{done ? '✓' : '›'}</Text>
-                    </Pressable>
-                  );
-                })}
-                <Text style={[styles.label, styles.listLabel, styles.allLabel]}>ALL EXERCISES</Text>
+                    ))}
+                  </View>
+                )}
+                {template && (
+                  <View>
+                    <Text style={[styles.label, styles.listLabel]}>
+                      {template.name.toUpperCase()}
+                    </Text>
+                    {template.exercises.map((exercise) => {
+                      const done = doneIds.has(exercise.id);
+                      return (
+                        <Pressable
+                          key={exercise.id}
+                          style={[styles.exercise, done && styles.exerciseDone]}
+                          onPress={() => selectExercise(exercise)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${exercise.name}${done ? ', logged' : ''}`}>
+                          <View style={styles.exerciseText}>
+                            <Text style={styles.exerciseName}>{exercise.name}</Text>
+                            <Text style={styles.muscle}>{exercise.muscle_group}</Text>
+                          </View>
+                          <Text style={done ? styles.check : styles.arrow}>
+                            {done ? '✓' : '›'}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+                {(logged.length > 0 || template) && (
+                  <Text style={[styles.label, styles.listLabel, styles.allLabel]}>
+                    ALL EXERCISES
+                  </Text>
+                )}
               </View>
-            ) : null
+            )
           }
           renderItem={({ item }) => {
             const isCustom = item.created_by !== null;
             const done = doneIds.has(item.id);
             return (
-              <Pressable style={styles.exercise} onPress={() => selectExercise(item)}>
+              <Pressable
+                style={styles.exercise}
+                onPress={() => selectExercise(item)}
+                // Custom exercises are deleted with a long press, away from the tap that opens them.
+                onLongPress={isCustom ? () => confirmDelete(item) : undefined}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}${done ? ', logged' : ''}`}
+                accessibilityHint={isCustom ? 'Long press to delete this custom exercise' : undefined}>
                 <View style={styles.exerciseText}>
                   <Text style={styles.exerciseName}>
                     {item.name}
@@ -309,14 +387,9 @@ export default function ExercisesScreen() {
                   </Text>
                   <Text style={styles.muscle}>
                     {item.muscle_group}
-                    {isCustom ? ' · Custom' : ''}
+                    {isCustom ? ' · Custom · hold to delete' : ''}
                   </Text>
                 </View>
-                {isCustom && (
-                  <Pressable onPress={() => confirmDelete(item)} hitSlop={10}>
-                    <Text style={styles.delete}>Delete</Text>
-                  </Pressable>
-                )}
                 <Text style={styles.arrow}>›</Text>
               </Pressable>
             );
@@ -326,7 +399,7 @@ export default function ExercisesScreen() {
               <EmptyState label="No exercises found." />
               {search.trim().length > 1 && (
                 <Button
-                  label={`CREATE "${search.trim()}"`}
+                  label={`Create "${search.trim()}"`}
                   variant="secondary"
                   onPress={() => {
                     setNewName(search.trim());
@@ -341,23 +414,57 @@ export default function ExercisesScreen() {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
         <Button
-          label="FINISH WORKOUT"
+          label="Finish workout"
           variant="secondary"
           loading={finishing}
           onPress={finishWorkout}
         />
       </View>
 
-      <FinishDialog summary={summary} onClose={() => router.replace('/home')} />
+      <FinishDialog
+        summary={summary}
+        onClose={() => {
+          rest.stop();
+          router.replace('/home');
+        }}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  newButtonTarget: {
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
   newButton: {
     color: Colors.text,
     fontSize: FontSize.sm,
     fontWeight: '700',
+  },
+  timer: {
+    marginBottom: Spacing.md,
+  },
+  logged: {
+    marginBottom: Spacing.md,
+  },
+  loggedRow: {
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  loggedName: {
+    color: Colors.text,
+    fontSize: FontSize.md,
+    fontWeight: '600',
+  },
+  loggedSets: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   form: {
     gap: Spacing.sm,
@@ -378,18 +485,18 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     borderRadius: Radius.pill,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   chipActive: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
+    backgroundColor: Colors.surfaceElevated,
+    borderColor: Colors.text,
   },
   chipText: {
     color: Colors.textSecondary,
     fontSize: FontSize.sm,
   },
   chipTextActive: {
-    color: Colors.accentText,
+    color: Colors.text,
     fontWeight: '700',
   },
   search: {
@@ -417,12 +524,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 4,
     fontSize: FontSize.xs,
-  },
-  delete: {
-    color: Colors.danger,
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-    marginRight: Spacing.md,
   },
   arrow: {
     color: Colors.textSecondary,

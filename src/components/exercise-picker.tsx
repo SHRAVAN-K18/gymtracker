@@ -59,7 +59,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
           { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + Spacing.md },
         ]}>
         <View style={styles.header}>
-          <Text style={styles.title}>ADD EXERCISE</Text>
+          <Text style={styles.title}>Add exercise</Text>
           <Pressable onPress={onClose} hitSlop={12}>
             <Text style={styles.close}>Close</Text>
           </Pressable>

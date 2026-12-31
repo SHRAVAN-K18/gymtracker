@@ -17,33 +17,17 @@ import {
 } from '@/lib/premium';
 import { usePremium } from '@/lib/premium-context';
 
-const FEATURES: { title: string; body: string; ready: boolean }[] = [
+// Only what Premium unlocks today. Est. 1RM graphs are free on the Progress tab,
+// so they are not sold here.
+const FEATURES: { title: string; body: string }[] = [
   {
     title: 'Unlimited templates',
-    body: `Free accounts keep ${FREE_TEMPLATE_LIMIT}. Save every routine you run.`,
-    ready: true,
-  },
-  {
-    title: 'Muscle map',
-    body: 'See the muscles each workout hit, highlighted on a body diagram.',
-    ready: false,
-  },
-  {
-    title: 'Advanced analytics',
-    body: 'Volume per muscle group, estimated 1-rep max trends and weekly reports.',
-    ready: false,
-  },
-  {
-    title: 'Export your data',
-    body: 'Download your full workout history as a CSV file.',
-    ready: false,
-  },
-  {
-    title: 'Themes',
-    body: 'Extra backgrounds and accent styles.',
-    ready: false,
+    body: `Free accounts keep ${FREE_TEMPLATE_LIMIT}. Save every routine you run and start any of them in one tap.`,
   },
 ];
+
+// Planned, not built. Shown as one plain line so nobody pays for them.
+const COMING_LATER = 'Muscle map, volume per muscle group, CSV export and themes.';
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -95,7 +79,7 @@ export default function PremiumScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <Header title="Premium" back={false} />
+      <Header title="Premium" />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {isPremium && subscription?.current_period_end ? (
@@ -120,16 +104,16 @@ export default function PremiumScreen() {
         <View style={styles.features}>
           {FEATURES.map((feature) => (
             <View key={feature.title} style={styles.feature}>
-              <View style={[styles.featureMark, !feature.ready && styles.featureMarkSoon]} />
+              <View style={styles.featureMark} />
               <View style={styles.featureText}>
-                <View style={styles.featureTitleRow}>
-                  <Text style={styles.featureTitle}>{feature.title}</Text>
-                  {!feature.ready && <Text style={styles.soon}>SOON</Text>}
-                </View>
+                <Text style={styles.featureTitle}>{feature.title}</Text>
                 <Text style={styles.featureBody}>{feature.body}</Text>
               </View>
             </View>
           ))}
+          <Text style={styles.comingLater}>
+            Planned, not available yet: {COMING_LATER}
+          </Text>
         </View>
 
         {!isPremium && (
@@ -257,36 +241,19 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.text,
     marginTop: 7,
   },
-  featureMarkSoon: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: Colors.textMuted,
-  },
   featureText: {
     flex: 1,
     gap: 2,
-  },
-  featureTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
   },
   featureTitle: {
     color: Colors.text,
     fontSize: FontSize.md,
     fontWeight: '600',
   },
-  soon: {
+  comingLater: {
     color: Colors.textMuted,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    overflow: 'hidden',
+    fontSize: FontSize.sm,
+    lineHeight: 20,
   },
   featureBody: {
     color: Colors.textSecondary,
@@ -307,8 +274,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   planSelected: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
+    backgroundColor: Colors.surfaceElevated,
+    borderColor: Colors.text,
   },
   planLabel: {
     color: Colors.textSecondary,
@@ -325,7 +292,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   planTextSelected: {
-    color: Colors.accentText,
+    color: Colors.text,
   },
   planNote: {
     color: Colors.textMuted,
@@ -333,7 +300,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   planNoteSelected: {
-    color: Colors.accentText,
+    color: Colors.success,
   },
   fineprint: {
     color: Colors.textMuted,

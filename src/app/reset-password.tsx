@@ -11,6 +11,7 @@ import {
 import { Button, PasswordField, Screen } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth-context';
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
 export default function ResetPasswordScreen() {
@@ -53,7 +54,7 @@ export default function ResetPasswordScreen() {
     setLoading(false);
 
     if (error) {
-      Alert.alert('Password reset failed', error.message);
+      Alert.alert('Password reset failed', friendlyError(error, 'Could not update your password. Try again.'));
       return;
     }
 
@@ -62,7 +63,7 @@ export default function ResetPasswordScreen() {
       'Log in with your new password.',
       [
         {
-          text: 'LOG IN',
+          text: 'Log in',
           onPress: async () => {
             await supabase.auth.signOut();
             router.replace('/login');
@@ -80,23 +81,23 @@ export default function ResetPasswordScreen() {
       >
         {initializing ? null : !session ? (
           <>
-            <Text style={styles.title}>LINK EXPIRED</Text>
+            <Text style={styles.title}>Link expired</Text>
             <Text style={styles.description}>
               This reset link is invalid or has expired.
             </Text>
             <Button
-              label="REQUEST NEW LINK"
+              label="Request new link"
               onPress={() => router.replace('/forgot-password')}
             />
             <Button
-              label="BACK TO LOGIN"
+              label="Back to login"
               variant="ghost"
               onPress={() => router.replace('/login')}
             />
           </>
         ) : (
           <>
-            <Text style={styles.title}>NEW PASSWORD</Text>
+            <Text style={styles.title}>New password</Text>
 
             <PasswordField
               placeholder="New password"
@@ -111,13 +112,13 @@ export default function ResetPasswordScreen() {
             />
 
             <Button
-              label="UPDATE PASSWORD"
+              label="Update password"
               loading={loading}
               onPress={handleUpdatePassword}
             />
 
             <Button
-              label="BACK TO LOGIN"
+              label="Back to login"
               variant="ghost"
               onPress={() => router.replace('/login')}
             />

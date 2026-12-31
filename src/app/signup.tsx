@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, Vi
 import { AuthBrand } from '@/components/auth-brand';
 import { Button, PasswordField, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
 export default function SignupScreen() {
@@ -12,15 +13,17 @@ export default function SignupScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function handleSignup() {
+    setFormError(null);
     if (!name.trim() || !email.trim() || !password) {
-      Alert.alert('Missing information', 'Fill in all fields.');
+      setFormError('Fill in your name, email and a password.');
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert('Password too short', 'Password must be at least 6 characters.');
+      setFormError('Your password needs at least 6 characters.');
       return;
     }
 
@@ -35,7 +38,7 @@ export default function SignupScreen() {
     setLoading(false);
 
     if (error) {
-      Alert.alert('Signup failed', error.message);
+      setFormError(friendlyError(error, 'Could not create your account. Try again.'));
       return;
     }
 
@@ -83,7 +86,13 @@ export default function SignupScreen() {
           />
         </View>
 
-        <Button label="CREATE ACCOUNT" loading={loading} onPress={handleSignup} />
+        {formError && (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {formError}
+          </Text>
+        )}
+
+        <Button label="Create account" loading={loading} onPress={handleSignup} />
 
         <Text style={styles.agree}>
           By creating an account you agree to the{' '}
@@ -131,6 +140,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
     marginBottom: Spacing.xs,
+  },
+  error: {
+    color: Colors.danger,
+    fontSize: FontSize.sm,
+    textAlign: 'center',
   },
   form: {
     gap: Spacing.sm,

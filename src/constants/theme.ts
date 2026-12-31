@@ -9,8 +9,9 @@ export const Colors = {
   surfaceElevated: '#1E1E1E',
   border: '#2A2A2A',
   text: '#FFFFFF',
-  textSecondary: '#9A9A9A',
-  textMuted: '#666666',
+  // Both pass 4.5:1 for small text on background and surface.
+  textSecondary: '#ADADAD',
+  textMuted: '#8A8A8A',
   accent: '#FFFFFF',
   accentText: '#000000',
   danger: '#FF453A',

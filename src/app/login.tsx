@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -13,16 +12,19 @@ import {
 import { AuthBrand } from '@/components/auth-brand';
 import { Button, PasswordField, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function handleLogin() {
+    setFormError(null);
     if (!email.trim() || !password) {
-      Alert.alert('Missing information', 'Enter your email and password.');
+      setFormError('Enter your email and password.');
       return;
     }
 
@@ -36,7 +38,7 @@ export default function LoginScreen() {
     setLoading(false);
 
     if (error) {
-      Alert.alert('Login failed', error.message);
+      setFormError(friendlyError(error, 'Could not log in. Try again.'));
       return;
     }
 
@@ -79,13 +81,19 @@ export default function LoginScreen() {
         </View>
 
         <Button
-          label="FORGOT PASSWORD?"
+          label="Forgot password?"
           variant="ghost"
           onPress={handleForgotPassword}
         />
 
+        {formError && (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {formError}
+          </Text>
+        )}
+
         <Button
-          label="LOG IN"
+          label="Log in"
           loading={loading}
           onPress={handleLogin}
         />
@@ -119,6 +127,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
     marginBottom: Spacing.xs,
+  },
+
+  error: {
+    color: Colors.danger,
+    fontSize: FontSize.sm,
+    textAlign: 'center',
   },
 
   form: {

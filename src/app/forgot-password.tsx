@@ -10,17 +10,20 @@ import {
 
 import { Button, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function handleResetPassword() {
     const cleanEmail = email.trim();
 
+    setFormError(null);
     if (!cleanEmail) {
-      Alert.alert('Missing email', 'Enter your email address.');
+      setFormError('Enter your email address.');
       return;
     }
 
@@ -36,7 +39,7 @@ export default function ForgotPasswordScreen() {
     setLoading(false);
 
     if (error) {
-      Alert.alert('Reset failed', error.message);
+      setFormError(friendlyError(error, 'Could not send the link. Try again.'));
       return;
     }
 
@@ -58,7 +61,7 @@ export default function ForgotPasswordScreen() {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Text style={styles.title}>RESET PASSWORD</Text>
+        <Text style={styles.title}>Reset password</Text>
 
         <Text style={styles.description}>
           We'll email you a link to set a new password.
@@ -73,14 +76,20 @@ export default function ForgotPasswordScreen() {
           keyboardType="email-address"
         />
 
+        {formError && (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {formError}
+          </Text>
+        )}
+
         <Button
-          label="SEND RESET LINK"
+          label="Send reset link"
           loading={loading}
           onPress={handleResetPassword}
         />
 
         <Button
-          label="BACK TO LOGIN"
+          label="Back to login"
           variant="ghost"
           onPress={() => router.replace('/login')}
         />
@@ -103,6 +112,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 
+  error: {
+    color: Colors.danger,
+    fontSize: FontSize.sm,
+  },
   description: {
     color: Colors.textSecondary,
     fontSize: FontSize.md,

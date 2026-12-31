@@ -55,7 +55,7 @@ export default function ProgressScreen() {
             <LoadingState />
           </View>
         ) : error ? (
-          <EmptyState label={`Could not load progress: ${error}`} />
+          <EmptyState label="Couldn’t load your progress. Check your connection and open this tab again." />
         ) : groups.length === 0 ? (
           <Text style={styles.emptyText}>
             Log the same exercise on a few different days to see its graph here.
@@ -90,7 +90,7 @@ function GroupCard({ group }: { group: Group }) {
     <View style={styles.card}>
       <Pressable style={styles.topRow} onPress={openGroup}>
         <View>
-          <Text style={styles.groupTitle}>{group.muscleGroup.toUpperCase()}</Text>
+          <Text style={styles.groupTitle}>{group.muscleGroup}</Text>
           <Text style={styles.groupMeta}>
             {count} {count === 1 ? 'exercise' : 'exercises'} · {totalPrs}{' '}
             {totalPrs === 1 ? 'PR' : 'PRs'}
@@ -142,7 +142,6 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: FontSize.lg,
     fontWeight: '800',
-    letterSpacing: 1,
   },
   groupMeta: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
   open: { color: Colors.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },

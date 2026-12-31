@@ -154,10 +154,10 @@ export function ApkUpdateGate() {
       ? Math.round(phase.progress * 100)
       : null;
 
-  let buttonLabel = 'UPDATE';
-  if (downloading) buttonLabel = percent === null ? 'DOWNLOADING…' : `DOWNLOADING ${percent}%`;
-  else if (phase.kind === 'ready') buttonLabel = 'INSTALL';
-  else if (phase.kind === 'error') buttonLabel = 'TRY AGAIN';
+  let buttonLabel = 'Update';
+  if (downloading) buttonLabel = percent === null ? 'Downloading…' : `Downloading ${percent}%`;
+  else if (phase.kind === 'ready') buttonLabel = 'Install';
+  else if (phase.kind === 'error') buttonLabel = 'Try again';
 
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent>

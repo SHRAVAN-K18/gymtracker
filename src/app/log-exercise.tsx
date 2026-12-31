@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { RestTimer, useRestTimer } from '@/components/rest-timer';
+import { RestTimer } from '@/components/rest-timer';
 import { Button, Header, Screen, TextField } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { friendlyError } from '@/lib/errors';
+import { useRestTimer } from '@/lib/rest-timer-context';
 import { supabase } from '@/lib/supabase';
 
 type SetRow = {
@@ -36,6 +38,7 @@ export default function LogExerciseScreen() {
 
   const [sets, setSets] = useState<SetRow[]>([makeSet()]);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [lastTime, setLastTime] = useState<LastTime | null>(null);
   const rest = useRestTimer();
 
@@ -81,11 +84,16 @@ export default function LogExerciseScreen() {
   }
 
   function updateSet(key: string, field: 'weight' | 'reps', value: string) {
+    setError(null);
     setSets((current) => current.map((set) => (set.key === key ? { ...set, [field]: value } : set)));
   }
 
   function removeSet(key: string) {
-    if (sets.length === 1) return;
+    if (sets.length === 1) {
+      // Clear the only row instead of leaving a remove button that does nothing.
+      setSets([makeSet()]);
+      return;
+    }
     setSets((current) => current.filter((set) => set.key !== key));
   }
 
@@ -93,36 +101,46 @@ export default function LogExerciseScreen() {
     if (saving) return;
 
     if (!sessionId || !exerciseId) {
-      Alert.alert('Error', 'Missing workout session. Go back and try again.');
+      setError('This workout was not found. Go back and start it again.');
       return;
     }
 
     const validSets = sets.filter((set) => set.weight.trim() !== '' && set.reps.trim() !== '');
 
     if (validSets.length === 0) {
-      Alert.alert('Missing information', 'Enter weight and reps for at least one set.');
+      setError('Enter weight and reps for at least one set.');
       return;
     }
 
     setSaving(true);
 
+    // Logging the same exercise again in this workout carries on the set count.
+    const { count } = await supabase
+      .from('workout_sets')
+      .select('id', { count: 'exact', head: true })
+      .eq('session_id', Number(sessionId))
+      .eq('exercise_id', Number(exerciseId));
+    const offset = count ?? 0;
+
     const setsToInsert = validSets.map((set, index) => ({
       session_id: Number(sessionId),
       exercise_id: Number(exerciseId),
-      set_number: index + 1,
+      set_number: offset + index + 1,
       weight: Number(set.weight.replace(',', '.')),
       reps: Number(set.reps),
     }));
 
-    const { error } = await supabase.from('workout_sets').insert(setsToInsert);
+    const { error: insertError } = await supabase.from('workout_sets').insert(setsToInsert);
 
     setSaving(false);
 
-    if (error) {
-      Alert.alert('Error', error.message);
+    if (insertError) {
+      Alert.alert('Could not save', friendlyError(insertError));
       return;
     }
 
+    // You've just finished this exercise's last set: rest before the next one.
+    if (rest.endsAt === null) rest.start();
     router.back();
   }
 
@@ -135,7 +153,7 @@ export default function LogExerciseScreen() {
         <Header title={exerciseName ?? ''} />
         {!!muscleGroup && <Text style={styles.muscle}>{muscleGroup}</Text>}
 
-        <RestTimer timer={rest} />
+        <RestTimer />
 
         {lastTime && (
           <View style={styles.lastTime}>
@@ -145,7 +163,11 @@ export default function LogExerciseScreen() {
                 {lastTime.sets.map((s) => `${s.weight}×${s.reps}`).join('   ')}
               </Text>
             </View>
-            <Pressable onPress={copyLastTime} hitSlop={8} accessibilityRole="button">
+            <Pressable
+              onPress={copyLastTime}
+              style={styles.copyButton}
+              accessibilityRole="button"
+              accessibilityLabel="Copy last time's sets">
               <Text style={styles.useLast}>Copy</Text>
             </Pressable>
           </View>
@@ -172,6 +194,7 @@ export default function LogExerciseScreen() {
                 keyboardType="decimal-pad"
                 value={set.weight}
                 onChangeText={(value) => updateSet(set.key, 'weight', value)}
+                accessibilityLabel={`Set ${index + 1} weight in kilograms`}
               />
 
               <TextField
@@ -180,21 +203,25 @@ export default function LogExerciseScreen() {
                 keyboardType="number-pad"
                 value={set.reps}
                 onChangeText={(value) => updateSet(set.key, 'reps', value)}
+                accessibilityLabel={`Set ${index + 1} reps`}
               />
 
               <Pressable
                 style={styles.deleteButton}
                 onPress={() => removeSet(set.key)}
-                accessibilityLabel={`Remove set ${index + 1}`}>
+                accessibilityRole="button"
+                accessibilityLabel={sets.length === 1 ? 'Clear set' : `Remove set ${index + 1}`}>
                 <Text style={styles.deleteText}>×</Text>
               </Pressable>
             </View>
           );
         })}
 
-        <Button label="+ ADD SET" variant="secondary" onPress={addSet} style={styles.addButton} />
+        {error && <Text style={styles.error}>{error}</Text>}
+
+        <Button label="+ Add set" variant="secondary" onPress={addSet} style={styles.addButton} />
         <Button
-          label="SAVE EXERCISE"
+          label="Save exercise"
           loading={saving}
           onPress={saveExercise}
           style={styles.saveButton}
@@ -244,6 +271,12 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     marginTop: 4,
   },
+  copyButton: {
+    minHeight: 44,
+    minWidth: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   useLast: {
     color: Colors.text,
     fontSize: FontSize.sm,
@@ -284,12 +317,19 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   deleteButton: {
-    width: 36,
+    width: 44,
+    height: 48,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   deleteText: {
     color: Colors.textSecondary,
     fontSize: 26,
+  },
+  error: {
+    color: Colors.danger,
+    fontSize: FontSize.sm,
+    marginTop: Spacing.xs,
   },
   addButton: {
     marginTop: Spacing.sm,

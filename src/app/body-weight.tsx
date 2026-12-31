@@ -9,6 +9,7 @@ import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useBodyWeights } from '@/hooks/use-body-weights';
 import { useAuth } from '@/lib/auth-context';
 import { toKey } from '@/lib/dates';
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { BodyWeight } from '@/lib/types';
 
@@ -59,7 +60,7 @@ export default function BodyWeightScreen() {
     setSaving(false);
 
     if (saveError) {
-      Alert.alert('Could not save', saveError.message);
+      Alert.alert('Could not save', friendlyError(saveError));
       return;
     }
     reload();
@@ -77,7 +78,7 @@ export default function BodyWeightScreen() {
             .delete()
             .eq('id', entry.id);
           if (deleteError) {
-            Alert.alert('Error', deleteError.message);
+            Alert.alert('Could not delete', friendlyError(deleteError));
             return;
           }
           if (entry.log_date === todayKey) setWeight('');
@@ -89,12 +90,12 @@ export default function BodyWeightScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <Header title="BODY WEIGHT" />
+      <Header title="Body weight" />
 
       {loading ? (
         <LoadingState />
       ) : error ? (
-        <EmptyState label={`Could not load your entries: ${error}`} />
+        <EmptyState label="Couldn’t load your entries. Check your connection and try again." />
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -112,7 +113,7 @@ export default function BodyWeightScreen() {
                 maxLength={5}
               />
               <Button
-                label={todayEntry ? 'UPDATE' : 'SAVE'}
+                label={todayEntry ? 'Update' : 'Save'}
                 loading={saving}
                 onPress={save}
                 style={styles.saveButton}
@@ -145,8 +146,10 @@ export default function BodyWeightScreen() {
                   <Pressable
                     key={entry.id}
                     style={styles.row}
+                    onPress={() => confirmDelete(entry)}
                     onLongPress={() => confirmDelete(entry)}
-                    accessibilityHint="Long press to delete">
+                    accessibilityRole="button"
+                    accessibilityHint="Opens a prompt to delete this entry">
                     <Text style={styles.rowDate}>{formatDate(entry.log_date)}</Text>
                     {diff !== null && diff !== 0 && (
                       <Text style={styles.rowDiff}>
@@ -158,7 +161,7 @@ export default function BodyWeightScreen() {
                   </Pressable>
                 );
               })}
-              <Text style={styles.hint}>Long press an entry to delete it.</Text>
+              <Text style={styles.hint}>Tap an entry to delete it.</Text>
             </View>
           )}
         </ScrollView>

@@ -1,4 +1,5 @@
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { Modal, StyleSheet, Text, Vibration, View } from 'react-native';
 
 import { Button } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -25,58 +26,68 @@ type Props = {
 };
 
 export function FinishDialog({ summary, onClose }: Props) {
+  const prCount = summary?.prs.length ?? 0;
+
+  // One celebratory buzz when a record is set: the moment worth feeling.
+  useEffect(() => {
+    if (prCount > 0) Vibration.vibrate(PR_PATTERN);
+  }, [prCount]);
+
   if (!summary) return null;
 
-  const prCount = summary.prs.length;
+  const [top, ...others] = summary.prs;
+  const totals = `${summary.exercises} ${summary.exercises === 1 ? 'exercise' : 'exercises'} · ${
+    summary.sets
+  } ${summary.sets === 1 ? 'set' : 'sets'} · ${formatVolume(summary.volume)} kg lifted`;
 
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={styles.card}>
-          <Text style={styles.title}>WORKOUT SAVED</Text>
-
-          <View style={styles.stats}>
-            <Stat value={summary.exercises} label="Exercises" />
-            <View style={styles.divider} />
-            <Stat value={summary.sets} label="Sets" />
-            <View style={styles.divider} />
-            <Stat value={formatVolume(summary.volume)} label="Volume (kg)" />
-          </View>
-
-          {prCount > 0 && (
-            <View style={styles.prList}>
-              <Text style={styles.prHeading}>
+        <View style={styles.card} accessibilityViewIsModal>
+          {top ? (
+            <>
+              <Text style={styles.prHeading} accessibilityRole="header">
                 {prCount === 1 ? 'New personal record' : `${prCount} new personal records`}
               </Text>
-              {summary.prs.slice(0, 3).map((pr) => (
-                <View key={pr.exercise_id}>
-                  <Text style={styles.prName} numberOfLines={1}>
-                    {pr.exercise_name}
-                  </Text>
-                  <Text style={styles.prDetail}>
-                    {pr.best_weight} kg × {pr.best_reps} · est. 1RM {pr.previous_best} → {pr.est_1rm}{' '}
-                    kg
-                  </Text>
-                </View>
+              <Text style={styles.prName} numberOfLines={2}>
+                {top.exercise_name}
+              </Text>
+              <Text style={styles.prSet}>
+                {top.best_weight} kg × {top.best_reps}
+              </Text>
+              {top.previous_best > 0 && (
+                <Text style={styles.prDetail}>
+                  Est. 1RM {formatNumber(top.previous_best)} → {formatNumber(top.est_1rm)} kg
+                </Text>
+              )}
+              {others.slice(0, 2).map((pr) => (
+                <Text key={pr.exercise_id} style={styles.prOther} numberOfLines={1}>
+                  {pr.exercise_name} · {pr.best_weight} kg × {pr.best_reps}
+                </Text>
               ))}
-              {prCount > 3 && <Text style={styles.prDetail}>+{prCount - 3} more</Text>}
-            </View>
+              {others.length > 2 && <Text style={styles.prOther}>+{others.length - 2} more</Text>}
+              <Text style={styles.totals}>{totals}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.title} accessibilityRole="header">
+                Workout saved
+              </Text>
+              <Text style={styles.totalsPlain}>{totals}</Text>
+            </>
           )}
 
-          <Button label="DONE" onPress={onClose} style={styles.button} />
+          <Button label="Done" onPress={onClose} style={styles.button} />
         </View>
       </View>
     </Modal>
   );
 }
 
-function Stat({ value, label }: { value: string | number; label: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
+const PR_PATTERN = [0, 120, 80, 120, 80, 260];
+
+function formatNumber(n: number) {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
 function formatVolume(volume: number) {
@@ -107,22 +118,35 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
   },
-  stats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: Colors.border,
+  totalsPlain: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
   },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
-  statLabel: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: Spacing.xs },
-  divider: { width: 1, height: 32, backgroundColor: Colors.border },
-  prList: { marginTop: Spacing.md, gap: Spacing.sm },
   prHeading: { color: Colors.success, fontSize: FontSize.sm, fontWeight: '700' },
-  prName: { color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },
-  prDetail: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
+  prName: {
+    color: Colors.text,
+    fontSize: FontSize.xxl,
+    fontWeight: '800',
+    marginTop: Spacing.sm,
+  },
+  prSet: {
+    color: Colors.text,
+    fontSize: FontSize.display,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    marginTop: Spacing.xs,
+  },
+  prDetail: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: Spacing.xs },
+  prOther: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: Spacing.sm },
+  totals: {
+    color: Colors.textMuted,
+    fontSize: FontSize.sm,
+    marginTop: Spacing.lg,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
   button: { marginTop: Spacing.lg },
 });

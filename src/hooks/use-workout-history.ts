@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { toKey } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import { WorkoutSession } from '@/lib/types';
 
@@ -60,36 +61,29 @@ export function useWorkoutHistory(limit = 30) {
   return { sessions, loading, error, reload: load };
 }
 
-/** Counts consecutive-day streak of training, ending today or yesterday. */
-export function calculateStreak(sessions: WorkoutSession[]): number {
-  const uniqueDates = Array.from(new Set(sessions.map((s) => s.workout_date))).sort(
-    (a, b) => (a < b ? 1 : -1)
-  );
+// Monday of the week a YYYY-MM-DD date falls in, as YYYY-MM-DD (local time).
+function weekStart(dateStr: string) {
+  const date = new Date(dateStr + 'T00:00:00');
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return toKey(date);
+}
 
-  if (uniqueDates.length === 0) return 0;
+/**
+ * Consecutive weeks (Monday to Sunday) with at least one workout. Rest days never
+ * break it. The current week counts once you train; until then the streak runs
+ * up to last week, so it doesn't reset on a Monday morning.
+ */
+export function calculateWeekStreak(sessions: WorkoutSession[]): number {
+  const trainedWeeks = new Set(sessions.map((s) => weekStart(s.workout_date)));
+  if (trainedWeeks.size === 0) return 0;
 
-  const oneDay = 24 * 60 * 60 * 1000;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const cursor = new Date(weekStart(toKey(new Date())) + 'T00:00:00');
+  if (!trainedWeeks.has(toKey(cursor))) cursor.setDate(cursor.getDate() - 7);
 
   let streak = 0;
-  let cursor = today;
-
-  const mostRecent = new Date(uniqueDates[0]);
-  const dayGap = Math.round((today.getTime() - mostRecent.getTime()) / oneDay);
-  if (dayGap > 1) return 0;
-
-  for (const dateStr of uniqueDates) {
-    const date = new Date(dateStr);
-    const gap = Math.round((cursor.getTime() - date.getTime()) / oneDay);
-
-    if (gap === 0 || gap === 1) {
-      streak += 1;
-      cursor = date;
-    } else {
-      break;
-    }
+  while (trainedWeeks.has(toKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 7);
   }
-
   return streak;
 }

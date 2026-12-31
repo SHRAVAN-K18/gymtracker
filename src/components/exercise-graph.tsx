@@ -95,5 +95,5 @@ const styles = StyleSheet.create({
   changeMuted: { color: Colors.textMuted, fontSize: FontSize.xs, marginTop: 2 },
   chartArea: { height: CHART_HEIGHT, width: '100%' },
   axisRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.sm },
-  axisText: { color: Colors.textMuted, fontSize: 10 },
+  axisText: { color: Colors.textMuted, fontSize: 11 },
 });

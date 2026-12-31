@@ -9,6 +9,7 @@ import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { loadTemplate } from '@/hooks/use-templates';
 import { useAuth } from '@/lib/auth-context';
 import { showUpgrade, TEMPLATE_LIMIT_MESSAGE } from '@/lib/premium';
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { Template } from '@/lib/types';
 
@@ -33,7 +34,7 @@ export default function TemplateEditScreen() {
     loadTemplate(Number(templateId)).then((template) => {
       if (!active) return;
       if (!template) {
-        Alert.alert('Error', 'Template not found.', [{ text: 'OK', onPress: () => router.back() }]);
+        Alert.alert('Template not found', 'It may have been deleted.', [{ text: 'OK', onPress: () => router.back() }]);
         return;
       }
       setName(template.name);
@@ -88,7 +89,7 @@ export default function TemplateEditScreen() {
         setSaving(false);
         // 42501 = blocked by the database's free-plan template limit.
         if (error?.code === '42501') showUpgrade(TEMPLATE_LIMIT_MESSAGE);
-        else Alert.alert('Could not save', error?.message ?? 'Try again.');
+        else Alert.alert('Could not save', friendlyError(error));
         return;
       }
       id = data.id;
@@ -99,7 +100,7 @@ export default function TemplateEditScreen() {
         .eq('id', id);
       if (error) {
         setSaving(false);
-        Alert.alert('Could not save', error.message);
+        Alert.alert('Could not save', friendlyError(error));
         return;
       }
     }
@@ -118,7 +119,7 @@ export default function TemplateEditScreen() {
     setSaving(false);
 
     if (insertError) {
-      Alert.alert('Could not save exercises', insertError.message);
+      Alert.alert('Could not save exercises', friendlyError(insertError));
       return;
     }
     router.back();
@@ -136,7 +137,7 @@ export default function TemplateEditScreen() {
             .delete()
             .eq('id', Number(templateId));
           if (error) {
-            Alert.alert('Error', error.message);
+            Alert.alert('Could not delete', friendlyError(error));
             return;
           }
           router.back();
@@ -148,10 +149,14 @@ export default function TemplateEditScreen() {
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
       <Header
-        title={isNew ? 'NEW TEMPLATE' : 'EDIT TEMPLATE'}
+        title={isNew ? 'New template' : 'Edit template'}
         right={
           !isNew && (
-            <Pressable onPress={confirmDelete} hitSlop={10} accessibilityRole="button">
+            <Pressable
+              onPress={confirmDelete}
+              style={styles.headerAction}
+              accessibilityRole="button"
+              accessibilityLabel="Delete template">
               <Text style={styles.delete}>Delete</Text>
             </Pressable>
           )
@@ -195,14 +200,14 @@ export default function TemplateEditScreen() {
                     <Pressable
                       onPress={() => move(index, -1)}
                       disabled={index === 0}
-                      hitSlop={6}
+                      style={styles.iconButton}
                       accessibilityLabel={`Move ${exercise.name} up`}>
                       <Text style={[styles.icon, index === 0 && styles.iconDisabled]}>↑</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => move(index, 1)}
                       disabled={index === exercises.length - 1}
-                      hitSlop={6}
+                      style={styles.iconButton}
                       accessibilityLabel={`Move ${exercise.name} down`}>
                       <Text
                         style={[
@@ -216,7 +221,8 @@ export default function TemplateEditScreen() {
                       onPress={() =>
                         setExercises((current) => current.filter((e) => e.id !== exercise.id))
                       }
-                      hitSlop={6}
+                      accessibilityRole="button"
+                      style={styles.iconButton}
                       accessibilityLabel={`Remove ${exercise.name}`}>
                       <Text style={styles.icon}>×</Text>
                     </Pressable>
@@ -226,8 +232,8 @@ export default function TemplateEditScreen() {
             )}
           </View>
 
-          <Button label="+ ADD EXERCISE" variant="secondary" onPress={() => setPickerOpen(true)} />
-          <Button label="SAVE TEMPLATE" loading={saving} onPress={save} />
+          <Button label="+ Add exercise" variant="secondary" onPress={() => setPickerOpen(true)} />
+          <Button label="Save template" loading={saving} onPress={save} />
         </ScrollView>
       )}
 
@@ -242,6 +248,7 @@ export default function TemplateEditScreen() {
 
 const styles = StyleSheet.create({
   delete: { color: Colors.danger, fontSize: FontSize.sm, fontWeight: '600' },
+  headerAction: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
   field: { gap: Spacing.sm },
   label: { color: Colors.textMuted, fontSize: FontSize.xs, fontWeight: '700' },
   empty: { color: Colors.textMuted, fontSize: FontSize.sm },
@@ -249,13 +256,14 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
   },
   rowBorder: { borderTopWidth: 1, borderTopColor: Colors.border },
   rowText: { flex: 1 },
   exerciseName: { color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },
   muscle: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
-  icon: { color: Colors.textSecondary, fontSize: FontSize.xl, paddingHorizontal: 2 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  icon: { color: Colors.textSecondary, fontSize: FontSize.xl },
   iconDisabled: { opacity: 0.25 },
 });

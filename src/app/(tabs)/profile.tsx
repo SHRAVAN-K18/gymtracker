@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 
-import { useEffect, useState } from 'react';
+import { Href, router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -19,6 +20,9 @@ import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
 import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth-context';
+import { friendlyError } from '@/lib/errors';
+import { PAYMENTS_LIVE } from '@/lib/premium';
+import { usePremium } from '@/lib/premium-context';
 import { supabase } from '@/lib/supabase';
 
 const SUPPORT_EMAIL = 'starlift.support@gmail.com';
@@ -40,13 +44,27 @@ export default function ProfileScreen() {
   const userId = session?.user.id;
   const email = session?.user.email ?? '';
   const { profile, loading, reload } = useProfile();
+  const { isPremium } = usePremium();
+  const firstFocus = useRef(true);
+
+  // Pick up a new body weight after coming back from the log.
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      reload();
+    }, [reload])
+  );
 
   const [initialized, setInitialized] = useState(false);
   const [name, setName] = useState('');
   const [height, setHeight] = useState('');
-  const [weight, setWeight] = useState('');
   const [goal, setGoal] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -56,7 +74,6 @@ export default function ProfileScreen() {
     const metadataName = session?.user.user_metadata?.full_name as string | undefined;
     setName(profile?.full_name ?? metadataName ?? '');
     setHeight(profile?.height_cm != null ? String(profile.height_cm) : '');
-    setWeight(profile?.weight_kg != null ? String(profile.weight_kg) : '');
     setGoal(profile?.goal ?? null);
     setInitialized(true);
   }, [loading, initialized, profile, session]);
@@ -134,7 +151,7 @@ export default function ProfileScreen() {
           setUploading(false);
 
           if (error) {
-            Alert.alert('Error', error.message);
+            Alert.alert('Could not remove photo', friendlyError(error));
             return;
           }
           reload();
@@ -145,22 +162,17 @@ export default function ProfileScreen() {
 
   async function saveProfile() {
     if (!userId || saving) return;
+    setFormError(null);
 
     const trimmedName = name.trim().replace(/\s+/g, ' ');
     if (trimmedName.length < 2 || trimmedName.length > 60) {
-      Alert.alert('Invalid name', 'Your name must be 2 to 60 characters.');
+      setFormError('Your name must be 2 to 60 characters.');
       return;
     }
 
     const heightValue = parseRange(height, 50, 260);
     if (heightValue === undefined) {
-      Alert.alert('Invalid height', 'Enter your height in cm, between 50 and 260.');
-      return;
-    }
-
-    const weightValue = parseRange(weight, 20, 400);
-    if (weightValue === undefined) {
-      Alert.alert('Invalid weight', 'Enter your weight in kg, between 20 and 400.');
+      setFormError('Enter your height in cm, between 50 and 260.');
       return;
     }
 
@@ -170,7 +182,6 @@ export default function ProfileScreen() {
       id: userId,
       full_name: trimmedName,
       height_cm: heightValue,
-      weight_kg: weightValue,
       goal,
     });
 
@@ -182,15 +193,14 @@ export default function ProfileScreen() {
     setSaving(false);
 
     if (error) {
-      Alert.alert('Could not save', error.message);
+      setFormError(friendlyError(error, 'Could not save your profile. Try again.'));
       return;
     }
 
     setName(trimmedName);
+    setSaved(true);
     reload();
-    Alert.alert('Saved', 'Your profile has been updated.');
   }
-
   async function sendEmail(kind: 'support' | 'suggestion') {
     const subject = kind === 'support' ? 'StarLift support' : 'StarLift suggestion';
     const body =
@@ -300,7 +310,10 @@ export default function ProfileScreen() {
             <Text style={styles.label}>NAME</Text>
             <TextField
               value={name}
-              onChangeText={setName}
+              onChangeText={(value) => {
+                setName(value);
+                setSaved(false);
+              }}
               placeholder="Your name"
               maxLength={60}
               autoCapitalize="words"
@@ -316,21 +329,31 @@ export default function ProfileScreen() {
                 <Text style={styles.label}>HEIGHT (CM)</Text>
                 <TextField
                   value={height}
-                  onChangeText={setHeight}
+                  onChangeText={(value) => {
+                    setHeight(value);
+                    setSaved(false);
+                  }}
                   placeholder="175"
                   keyboardType="decimal-pad"
                   maxLength={5}
                 />
               </View>
+              {/* Weight lives in the body weight log, so there's one place to change it. */}
               <View style={styles.column}>
                 <Text style={styles.label}>WEIGHT (KG)</Text>
-                <TextField
-                  value={weight}
-                  onChangeText={setWeight}
-                  placeholder="70"
-                  keyboardType="decimal-pad"
-                  maxLength={5}
-                />
+                <Pressable
+                  onPress={() => router.push('/body-weight' as Href)}
+                  style={styles.readOnly}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    profile?.weight_kg != null
+                      ? `Weight ${profile.weight_kg} kilograms. Open body weight log`
+                      : 'Log your weight'
+                  }>
+                  <Text style={styles.readOnlyText}>
+                    {profile?.weight_kg != null ? `${profile.weight_kg} ›` : 'Log ›'}
+                  </Text>
+                </Pressable>
               </View>
             </View>
 
@@ -339,7 +362,12 @@ export default function ProfileScreen() {
               {GOALS.map((item) => (
                 <Pressable
                   key={item}
-                  onPress={() => setGoal(goal === item ? null : item)}
+                  onPress={() => {
+                    setGoal(goal === item ? null : item);
+                    setSaved(false);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: goal === item }}
                   style={[styles.chip, goal === item && styles.chipActive]}>
                   <Text style={[styles.chipText, goal === item && styles.chipTextActive]}>
                     {item}
@@ -348,8 +376,25 @@ export default function ProfileScreen() {
               ))}
             </View>
 
-            <Button label="SAVE CHANGES" loading={saving} onPress={saveProfile} />
+            {formError && <Text style={styles.formError}>{formError}</Text>}
+            <Button
+              label={saved ? 'Saved ✓' : 'Save changes'}
+              loading={saving}
+              onPress={saveProfile}
+            />
           </Card>
+
+          {PAYMENTS_LIVE && (
+            <Card style={styles.supportCard}>
+              <Pressable
+                style={styles.supportRow}
+                onPress={() => router.push('/premium' as Href)}
+                accessibilityRole="button">
+                <Text style={styles.supportTitle}>{isPremium ? 'Your Premium plan' : 'StarLift Premium'}</Text>
+                <Text style={styles.arrow}>›</Text>
+              </Pressable>
+            </Card>
+          )}
 
           <Card style={styles.supportCard}>
             <Pressable style={styles.supportRow} onPress={() => sendEmail('support')}>
@@ -363,7 +408,7 @@ export default function ProfileScreen() {
             </Pressable>
           </Card>
 
-          <Button label="LOG OUT" variant="secondary" onPress={confirmLogout} />
+          <Button label="Log out" variant="secondary" onPress={confirmLogout} />
 
           <Pressable
             onPress={confirmDeleteAccount}
@@ -431,6 +476,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   readOnlyText: { color: Colors.textSecondary, fontSize: FontSize.md },
+  formError: { color: Colors.danger, fontSize: FontSize.sm },
   twoColumns: { flexDirection: 'row', gap: Spacing.sm },
   column: { flex: 1, gap: Spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
@@ -441,9 +487,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  chipActive: { backgroundColor: Colors.accent, borderColor: Colors.accent },
+  chipActive: { backgroundColor: Colors.surfaceElevated, borderColor: Colors.text },
   chipText: { color: Colors.textSecondary, fontSize: FontSize.sm },
-  chipTextActive: { color: Colors.accentText, fontWeight: '700' },
+  chipTextActive: { color: Colors.text, fontWeight: '700' },
   supportCard: { paddingVertical: Spacing.xs },
   supportRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.md },
   supportTitle: { flex: 1, color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },

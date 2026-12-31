@@ -41,12 +41,12 @@ export default function MuscleGroupScreen() {
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <Header title={String(group ?? '').toUpperCase()} />
+      <Header title={String(group ?? '')} />
 
       {!loaded ? (
         <LoadingState />
       ) : error ? (
-        <EmptyState label={`Could not load progress: ${error}`} />
+        <EmptyState label="Couldn’t load these graphs. Check your connection and try again." />
       ) : slides.length === 0 ? (
         <EmptyState label="No graphs for this muscle group yet." />
       ) : (

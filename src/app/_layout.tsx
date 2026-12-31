@@ -7,6 +7,7 @@ import { ApkUpdateGate } from '@/components/apk-update-gate';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { handleAuthDeepLink } from '@/lib/auth-deep-link';
 import { PremiumProvider } from '@/lib/premium-context';
+import { RestTimerProvider } from '@/lib/rest-timer-context';
 import { Colors } from '@/constants/theme';
 import { LoadingState, Screen } from '@/components/ui';
 
@@ -61,6 +62,7 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <PremiumProvider>
+        <RestTimerProvider>
         <StatusBar style="light" />
         <RouteGuard>
           <ApkUpdateGate />
@@ -71,6 +73,7 @@ export default function RootLayout() {
             }}
           />
         </RouteGuard>
+        </RestTimerProvider>
       </PremiumProvider>
     </AuthProvider>
   );

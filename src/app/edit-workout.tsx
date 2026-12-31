@@ -1,11 +1,13 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, Header, LoadingState, Screen, TextField } from '@/components/ui';
 import { ExercisePicker } from '@/components/exercise-picker';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { toKey } from '@/lib/dates';
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { Exercise } from '@/lib/types';
 
@@ -47,6 +49,38 @@ export default function EditWorkoutScreen() {
   const [exercises, setExercises] = useState<EditExercise[]>([]);
   const [removedIds, setRemovedIds] = useState<number[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Set on any edit; cleared after saving so leaving never asks twice.
+  const [dirty, setDirty] = useState(false);
+  const leaving = useRef(false);
+  const navigation = useNavigation();
+
+  // Ask before going back with unsaved changes (back button, gesture or hardware back).
+  useEffect(() => {
+    return navigation.addListener('beforeRemove', (event) => {
+      if (!dirty || leaving.current) return;
+      event.preventDefault();
+      Alert.alert('Discard changes?', 'Your edits to this workout haven’t been saved.', [
+        { text: 'Keep editing', style: 'cancel' },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => {
+            leaving.current = true;
+            navigation.dispatch(event.data.action);
+          },
+        },
+      ]);
+    });
+  }, [navigation, dirty]);
+
+  function shiftDate(days: number) {
+    const next = new Date(date + 'T00:00:00');
+    next.setDate(next.getDate() + days);
+    const key = toKey(next);
+    if (key > toKey(new Date())) return;
+    setDate(key);
+    setDirty(true);
+  }
   useEffect(() => {
     let active = true;
 
@@ -64,7 +98,7 @@ export default function EditWorkoutScreen() {
       if (!active) return;
 
       if (error || !data) {
-        Alert.alert('Error', error?.message ?? 'Workout not found.', [
+        Alert.alert('Workout not found', friendlyError(error, 'This workout could not be opened.'), [
           { text: 'OK', onPress: () => router.back() },
         ]);
         return;
@@ -107,6 +141,7 @@ export default function EditWorkoutScreen() {
   }, [sessionId]);
 
   function updateSet(exerciseId: number, key: string, field: 'weight' | 'reps', value: string) {
+    setDirty(true);
     setExercises((current) =>
       current.map((ex) =>
         ex.exerciseId === exerciseId
@@ -117,6 +152,7 @@ export default function EditWorkoutScreen() {
   }
 
   function addSet(exerciseId: number) {
+    setDirty(true);
     setExercises((current) =>
       current.map((ex) => {
         if (ex.exerciseId !== exerciseId) return ex;
@@ -130,6 +166,7 @@ export default function EditWorkoutScreen() {
   }
 
   function removeSet(exerciseId: number, key: string) {
+    setDirty(true);
     const ex = exercises.find((e) => e.exerciseId === exerciseId);
     const target = ex?.sets.find((s) => s.key === key);
     if (!ex || !target) return;
@@ -156,12 +193,14 @@ export default function EditWorkoutScreen() {
         onPress: () => {
           const ids = ex.sets.filter((s) => s.id !== undefined).map((s) => s.id as number);
           setRemovedIds((current) => [...current, ...ids]);
+          setDirty(true);
           setExercises((current) => current.filter((e) => e.exerciseId !== ex.exerciseId));
         },
       },
     ]);
   }
    function addExercise(exercise: Exercise) {
+    setDirty(true);
     setPickerOpen(false);
     setExercises((current) => {
       const existing = current.find((e) => e.exerciseId === exercise.id);
@@ -194,9 +233,10 @@ export default function EditWorkoutScreen() {
       .select('id');
 
     if (error || !data || data.length === 0) {
-      Alert.alert('Error', error?.message ?? 'Could not delete this workout.');
+      Alert.alert('Could not delete', friendlyError(error, 'Could not delete this workout. Try again.'));
       return;
     }
+    leaving.current = true;
     router.back();
   }
 
@@ -298,16 +338,17 @@ export default function EditWorkoutScreen() {
     setSaving(false);
 
     if (errors.length > 0) {
-      Alert.alert('Some changes failed', errors[0]);
+      Alert.alert('Some changes didn’t save', 'Check your connection and try saving again.');
       return;
     }
 
+    leaving.current = true;
     router.back();
   }
 
   return (
     <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <Header title="EDIT WORKOUT" />
+      <Header title="Edit workout" />
 
       {loading ? (
         <LoadingState />
@@ -318,14 +359,30 @@ export default function EditWorkoutScreen() {
           contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl, gap: Spacing.md }}>
           <View style={styles.dateBlock}>
             <Text style={styles.label}>DATE</Text>
-            <TextField
-              value={date}
-              onChangeText={setDate}
-              placeholder="2026-10-11"
-              autoCapitalize="none"
-              keyboardType="numbers-and-punctuation"
-              maxLength={10}
-            />
+            {/* Step through days instead of typing a date; future days are blocked. */}
+            <View style={styles.dateRow}>
+              <Pressable
+                onPress={() => shiftDate(-1)}
+                style={styles.dateStep}
+                accessibilityRole="button"
+                accessibilityLabel="Previous day">
+                <Text style={styles.dateStepText}>‹</Text>
+              </Pressable>
+              <Text style={styles.dateText} accessibilityLiveRegion="polite">
+                {formatLongDate(date)}
+              </Text>
+              <Pressable
+                onPress={() => shiftDate(1)}
+                disabled={date >= toKey(new Date())}
+                style={styles.dateStep}
+                accessibilityRole="button"
+                accessibilityLabel="Next day">
+                <Text
+                  style={[styles.dateStepText, date >= toKey(new Date()) && styles.dateStepDisabled]}>
+                  ›
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           {exercises.map((ex) => (
@@ -335,7 +392,11 @@ export default function EditWorkoutScreen() {
                   <Text style={styles.exerciseName}>{ex.name}</Text>
                   {!!ex.muscleGroup && <Text style={styles.muscle}>{ex.muscleGroup}</Text>}
                 </View>
-                <Pressable onPress={() => confirmRemoveExercise(ex)} hitSlop={10}>
+                <Pressable
+                  onPress={() => confirmRemoveExercise(ex)}
+                  style={styles.removeTarget}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove `}>
                   <Text style={styles.removeExercise}>Remove</Text>
                 </Pressable>
               </View>
@@ -364,18 +425,20 @@ export default function EditWorkoutScreen() {
                   />
                   <Pressable
                     style={styles.deleteCol}
-                    onPress={() => removeSet(ex.exerciseId, set.key)}>
+                    onPress={() => removeSet(ex.exerciseId, set.key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove set `}>
                     <Text style={styles.deleteText}>×</Text>
                   </Pressable>
                 </View>
               ))}
 
-              <Button label="+ ADD SET" variant="secondary" onPress={() => addSet(ex.exerciseId)} />
+              <Button label="+ Add set" variant="secondary" onPress={() => addSet(ex.exerciseId)} />
             </Card>
           ))}
 
-          <Button label="+ ADD EXERCISE" variant="secondary" onPress={() => setPickerOpen(true)} />
-          <Button label="SAVE CHANGES" loading={saving} onPress={save} />
+          <Button label="+ Add exercise" variant="secondary" onPress={() => setPickerOpen(true)} />
+          <Button label="Save changes" loading={saving} onPress={save} />
 
           <ExercisePicker
             visible={pickerOpen}
@@ -438,8 +501,38 @@ const styles = StyleSheet.create({
     width: 36,
   },
   deleteCol: {
-    width: 32,
+    width: 44,
+    height: 48,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeTarget: {
+    minHeight: 44,
+    paddingLeft: Spacing.md,
+    justifyContent: 'center',
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+  },
+  dateStep: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateStepText: { color: Colors.text, fontSize: 28 },
+  dateStepDisabled: { opacity: 0.25 },
+  dateText: {
+    flex: 1,
+    textAlign: 'center',
+    color: Colors.text,
+    fontSize: FontSize.md,
+    fontWeight: '600',
   },
   setRow: {
     flexDirection: 'row',
@@ -462,3 +555,13 @@ const styles = StyleSheet.create({
     fontSize: 26,
   },
 });
+
+function formatLongDate(dateStr: string) {
+  if (!dateStr) return '';
+  return new Date(dateStr + 'T00:00:00').toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}

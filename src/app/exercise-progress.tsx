@@ -89,40 +89,38 @@ export default function ExerciseProgressScreen() {
       {loading ? (
         <LoadingState />
       ) : error ? (
-        <EmptyState label={`Could not load progress: ${error}`} />
+        <EmptyState label="Couldn’t load this exercise. Check your connection and try again." />
       ) : points.length === 0 || !stats ? (
         <EmptyState label="No sets logged for this exercise yet." />
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl, gap: Spacing.md }}>
-          <View style={styles.statsRow}>
-            <Card style={styles.statCard}>
-              <Text style={styles.statValue}>{formatNumber(stats.best)}</Text>
-              <Text style={styles.statLabel}>Best 1RM (kg)</Text>
-            </Card>
-            <Card style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.sessions}</Text>
-              <Text style={styles.statLabel}>Sessions</Text>
-            </Card>
-            <Card style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.prs}</Text>
-              <Text style={styles.statLabel}>PRs</Text>
-            </Card>
+          {/* The one number that matters most, then the rest as a plain line. */}
+          <View>
+            <Text style={styles.bestValue}>{formatNumber(stats.best)} kg</Text>
+            <Text style={styles.bestLabel}>Best estimated 1-rep max</Text>
+            <Text style={styles.bestMeta}>
+              {stats.sessions} {stats.sessions === 1 ? 'session' : 'sessions'} · {stats.prs}{' '}
+              {stats.prs === 1 ? 'PR' : 'PRs'}
+              {stats.change !== null && stats.sessions > 1 && (
+                <Text style={[styles.change, stats.change < 0 && styles.changeDown]}>
+                  {'  '}
+                  {stats.change >= 0 ? '▲' : '▼'} {Math.abs(stats.change).toFixed(1)}% since first
+                  session
+                </Text>
+              )}
+            </Text>
           </View>
 
-          {stats.change !== null && stats.sessions > 1 && (
-            <Text style={[styles.change, stats.change < 0 && styles.changeDown]}>
-              {stats.change >= 0 ? '▲' : '▼'} {Math.abs(stats.change).toFixed(1)}% since first
-              session
-            </Text>
-          )}
-
           <View style={styles.chips}>
+
             {METRICS.map((m) => (
               <Pressable
                 key={m.key}
                 onPress={() => setMetric(m.key)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: metric === m.key }}
                 style={[styles.chip, metric === m.key && styles.chipActive]}>
                 <Text style={[styles.chipText, metric === m.key && styles.chipTextActive]}>
                   {m.label}
@@ -182,7 +180,9 @@ function BarChart({ points, metric }: { points: Point[]; metric: Metric }) {
         return (
           <View key={p.sid} style={styles.barColumn}>
             <View style={styles.barArea}>
-              <Text style={styles.barValue}>{formatNumber(p[metric])}</Text>
+              <Text style={styles.barValue} numberOfLines={1}>
+                {formatNumber(Math.round(p[metric]))}
+              </Text>
               <View style={[styles.bar, { height: barHeight }, p.is_pr && styles.barPr]} />
             </View>
             <Text style={styles.barDate}>{date.getDate()}</Text>
@@ -211,15 +211,9 @@ function formatDate(dateStr: string) {
 }
 
 const styles = StyleSheet.create({
-  statsRow: { flexDirection: 'row', gap: Spacing.sm },
-  statCard: { flex: 1, alignItems: 'center', paddingHorizontal: Spacing.sm },
-  statValue: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
-  statLabel: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    marginTop: Spacing.xs,
-    textAlign: 'center',
-  },
+  bestValue: { color: Colors.text, fontSize: FontSize.display, fontWeight: '800' },
+  bestLabel: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: 2 },
+  bestMeta: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: Spacing.sm },
   change: { color: Colors.success, fontSize: FontSize.sm, fontWeight: '600' },
   changeDown: { color: Colors.danger },
   chips: { flexDirection: 'row', gap: Spacing.sm },
@@ -230,9 +224,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  chipActive: { backgroundColor: Colors.accent, borderColor: Colors.accent },
+  chipActive: { backgroundColor: Colors.surfaceElevated, borderColor: Colors.text },
   chipText: { color: Colors.textSecondary, fontSize: FontSize.sm },
-  chipTextActive: { color: Colors.accentText, fontWeight: '700' },
+  chipTextActive: { color: Colors.text, fontWeight: '700' },
   chartTitle: {
     color: Colors.textSecondary,
     fontSize: FontSize.xs,
@@ -242,10 +236,10 @@ const styles = StyleSheet.create({
   chart: { flexDirection: 'row', gap: 4 },
   barColumn: { flex: 1, alignItems: 'center' },
   barArea: { height: 145, justifyContent: 'flex-end', alignItems: 'center', width: '100%' },
-  barValue: { color: Colors.text, fontSize: 9, marginBottom: 3 },
+  barValue: { color: Colors.text, fontSize: 11, marginBottom: 3 },
   bar: { width: '65%', backgroundColor: Colors.textSecondary, borderRadius: 4 },
   barPr: { backgroundColor: Colors.success },
-  barDate: { color: Colors.textMuted, fontSize: 9, marginTop: 2 },
+  barDate: { color: Colors.textMuted, fontSize: 11, marginTop: 2 },
   sectionTitle: {
     color: Colors.text,
     fontSize: FontSize.lg,
