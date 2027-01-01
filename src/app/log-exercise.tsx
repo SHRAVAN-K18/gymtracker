@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RestTimer } from '@/components/rest-timer';
-import { Button, CloseMark, Header, Screen, TextField } from '@/components/ui';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Button, Header, Screen } from '@/components/ui';
+import { Colors, Fonts, FontSize, Radius, Spacing } from '@/constants/theme';
 import { friendlyError } from '@/lib/errors';
 import { useRestTimer } from '@/lib/rest-timer-context';
 import { supabase } from '@/lib/supabase';
@@ -37,6 +38,8 @@ export default function LogExerciseScreen() {
   }>();
 
   const [sets, setSets] = useState<SetRow[]>([makeSet()]);
+  // The set shown large. The others sit above it as rows you can tap.
+  const [activeKey, setActiveKey] = useState(sets[0].key);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastTime, setLastTime] = useState<LastTime | null>(null);
@@ -71,16 +74,43 @@ export default function LogExerciseScreen() {
     };
   }, [exerciseId, sessionId]);
 
-  function addSet() {
-    const last = sets[sets.length - 1];
-    // Finishing a set and adding the next one is the natural moment to rest.
-    if (last && last.weight.trim() !== '' && last.reps.trim() !== '') rest.start();
-    setSets((current) => [...current, makeSet(last?.weight ?? '', '')]);
+  const activeIndex = Math.max(0, sets.findIndex((set) => set.key === activeKey));
+  const active = sets[activeIndex];
+  const previous = lastTime?.sets[activeIndex];
+  const isLastSet = activeIndex === sets.length - 1;
+
+  function nextSet() {
+    if (!isFilled(active)) {
+      setError('Enter weight and reps for this set first.');
+      return;
+    }
+    setError(null);
+    // Finishing a set and moving to the next one is the natural moment to rest.
+    rest.start();
+    if (!isLastSet) {
+      setActiveKey(sets[activeIndex + 1].key);
+      return;
+    }
+    const added = makeSet(active.weight, '');
+    setSets((current) => [...current, added]);
+    setActiveKey(added.key);
   }
 
   function copyLastTime() {
     if (!lastTime) return;
-    setSets(lastTime.sets.map((s) => makeSet(String(s.weight), String(s.reps))));
+    const copied = lastTime.sets.map((s) => makeSet(String(s.weight), String(s.reps)));
+    setError(null);
+    setSets(copied);
+    setActiveKey(copied[0].key);
+  }
+
+  function step(field: 'weight' | 'reps', amount: number) {
+    const typed = active[field].trim();
+    // From an empty box, start from what was lifted last time.
+    const base = typed === '' ? Number(previous?.[field] ?? 0) : Number(typed.replace(',', '.'));
+    if (Number.isNaN(base)) return;
+    const value = Math.max(0, Math.round((base + amount) * 100) / 100);
+    updateSet(active.key, field, String(value));
   }
 
   function updateSet(key: string, field: 'weight' | 'reps', value: string) {
@@ -91,10 +121,15 @@ export default function LogExerciseScreen() {
   function removeSet(key: string) {
     if (sets.length === 1) {
       // Clear the only row instead of leaving a remove button that does nothing.
-      setSets([makeSet()]);
+      const blank = makeSet();
+      setSets([blank]);
+      setActiveKey(blank.key);
       return;
     }
-    setSets((current) => current.filter((set) => set.key !== key));
+    const index = sets.findIndex((set) => set.key === key);
+    const remaining = sets.filter((set) => set.key !== key);
+    setSets(remaining);
+    setActiveKey(remaining[Math.min(index, remaining.length - 1)].key);
   }
 
   async function saveExercise() {
@@ -145,89 +180,170 @@ export default function LogExerciseScreen() {
   }
 
   return (
-    <Screen style={[styles.container, { paddingTop: insets.top + Spacing.md }]}>
+    <Screen style={{ paddingTop: insets.top + Spacing.sm }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl }}>
+        contentContainerStyle={styles.content}>
         <Header title={exerciseName ?? ''} />
         {!!muscleGroup && <Text style={styles.muscle}>{muscleGroup}</Text>}
 
         <RestTimer />
 
         {lastTime && (
-          <View style={styles.lastTime}>
-            <View style={styles.lastTimeText}>
-              <Text style={styles.lastTimeLabel}>LAST TIME · {formatDate(lastTime.date)}</Text>
-              <Text style={styles.lastTimeSets} numberOfLines={2}>
-                {lastTime.sets.map((s) => `${s.weight}×${s.reps}`).join('   ')}
-              </Text>
-            </View>
+          <View style={styles.last}>
+            <Text style={styles.lastText}>
+              {formatDate(lastTime.date)}:{' '}
+              {lastTime.sets.map((s) => `${s.weight} × ${s.reps}`).join(', ')}
+            </Text>
             <Pressable
               onPress={copyLastTime}
-              style={styles.copyButton}
+              style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel="Copy last time's sets">
-              <Text style={styles.useLast}>Copy</Text>
+              <Text style={styles.copyText}>Use these</Text>
             </Pressable>
           </View>
         )}
 
-        <View style={styles.columnHeader}>
-          <Text style={[styles.columnText, styles.setNumber]}>SET</Text>
-          <Text style={styles.columnText}>WEIGHT (KG)</Text>
-          <Text style={styles.columnText}>REPS</Text>
-          <View style={styles.deleteButton} />
+        {sets.length > 1 && (
+          <View style={styles.rows}>
+            {sets.map((set, index) => {
+              const selected = set.key === active.key;
+              return (
+                <Pressable
+                  key={set.key}
+                  onPress={() => setActiveKey(set.key)}
+                  style={({ pressed }) => [styles.setRow, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`Set ${index + 1}, ${
+                    isFilled(set) ? `${set.weight} kilograms for ${set.reps} reps` : 'not filled in'
+                  }`}>
+                  <Text style={[styles.rowLabel, selected && styles.rowLabelActive]}>Set {index + 1}</Text>
+                  <Text style={[styles.rowValue, selected && styles.rowLabelActive]}>
+                    {isFilled(set) ? `${set.weight} kg × ${set.reps}` : selected ? 'Now' : 'Empty'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        <View style={styles.sheet}>
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle} accessibilityRole="header">
+              Set {activeIndex + 1}
+            </Text>
+            <Pressable
+              onPress={() => removeSet(active.key)}
+              style={styles.removeButton}
+              accessibilityRole="button"
+              accessibilityLabel={sets.length === 1 ? 'Clear set' : `Remove set ${activeIndex + 1}`}>
+              <Text style={styles.removeText}>{sets.length === 1 ? 'Clear' : 'Remove'}</Text>
+            </Pressable>
+          </View>
+
+          <BigField
+            label="kg"
+            value={active.weight}
+            placeholder={previous ? String(previous.weight) : '0'}
+            keyboardType="decimal-pad"
+            onChangeText={(value) => updateSet(active.key, 'weight', value)}
+            onLess={() => step('weight', -2.5)}
+            onMore={() => step('weight', 2.5)}
+            accessibilityLabel={`Set ${activeIndex + 1} weight in kilograms`}
+            stepLabel="2.5 kilograms"
+          />
+          <BigField
+            label="reps"
+            value={active.reps}
+            placeholder={previous ? String(previous.reps) : '0'}
+            keyboardType="number-pad"
+            onChangeText={(value) => updateSet(active.key, 'reps', value)}
+            onLess={() => step('reps', -1)}
+            onMore={() => step('reps', 1)}
+            accessibilityLabel={`Set ${activeIndex + 1} reps`}
+            stepLabel="1 rep"
+          />
+
+          <Button label={isLastSet ? 'Add another set' : 'Next set'} variant="inverse" onPress={nextSet} />
         </View>
 
-        {sets.map((set, index) => {
-          const previous = lastTime?.sets[index];
-          return (
-            <View style={styles.setRow} key={set.key}>
-              <View style={styles.setNumber}>
-                <Text style={styles.setNumberText}>{index + 1}</Text>
-              </View>
-
-              <TextField
-                style={styles.input}
-                placeholder={previous ? String(previous.weight) : '0'}
-                keyboardType="decimal-pad"
-                value={set.weight}
-                onChangeText={(value) => updateSet(set.key, 'weight', value)}
-                accessibilityLabel={`Set ${index + 1} weight in kilograms`}
-              />
-
-              <TextField
-                style={styles.input}
-                placeholder={previous ? String(previous.reps) : '0'}
-                keyboardType="number-pad"
-                value={set.reps}
-                onChangeText={(value) => updateSet(set.key, 'reps', value)}
-                accessibilityLabel={`Set ${index + 1} reps`}
-              />
-
-              <Pressable
-                style={styles.deleteButton}
-                onPress={() => removeSet(set.key)}
-                accessibilityRole="button"
-                accessibilityLabel={sets.length === 1 ? 'Clear set' : `Remove set ${index + 1}`}>
-                <CloseMark />
-              </Pressable>
-            </View>
-          );
-        })}
-
-        {error && <Text style={styles.error}>{error}</Text>}
-
-        <Button label="+ Add set" variant="secondary" onPress={addSet} style={styles.addButton} />
-        <Button
-          label="Save exercise"
-          loading={saving}
-          onPress={saveExercise}
-          style={styles.saveButton}
-        />
+        {error && (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        )}
       </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
+        <Button label="Save exercise" loading={saving} onPress={saveExercise} />
+      </View>
     </Screen>
+  );
+}
+
+function isFilled(set: SetRow) {
+  return set.weight.trim() !== '' && set.reps.trim() !== '';
+}
+
+// A giant number you can type into, with minus and plus buttons beside it.
+function BigField({
+  label,
+  value,
+  placeholder,
+  keyboardType,
+  onChangeText,
+  onLess,
+  onMore,
+  accessibilityLabel,
+  stepLabel,
+}: {
+  label: string;
+  value: string;
+  placeholder: string;
+  keyboardType: 'decimal-pad' | 'number-pad';
+  onChangeText: (value: string) => void;
+  onLess: () => void;
+  onMore: () => void;
+  accessibilityLabel: string;
+  stepLabel: string;
+}) {
+  return (
+    <View style={styles.field}>
+      <Pressable
+        onPress={onLess}
+        style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`Less, ${stepLabel}`}>
+        <View style={styles.stepBar} />
+      </Pressable>
+      <View style={styles.fieldMiddle}>
+        <TextInput
+          style={styles.bigInput}
+          value={value}
+          placeholder={placeholder}
+          placeholderTextColor="#767676"
+          selectionColor={Colors.inkMuted}
+          keyboardType={keyboardType}
+          onChangeText={onChangeText}
+          maxLength={6}
+          selectTextOnFocus
+          maxFontSizeMultiplier={1.1}
+          accessibilityLabel={accessibilityLabel}
+        />
+        <Text style={styles.fieldLabel}>{label}</Text>
+      </View>
+      <Pressable
+        onPress={onMore}
+        style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`More, ${stepLabel}`}>
+        <View style={styles.stepBar} />
+        <View style={[styles.stepBar, styles.stepBarUp]} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -240,101 +356,82 @@ function formatDate(dateStr: string) {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  content: {
     paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.xl,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   muscle: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
+    color: Colors.textMuted,
+    fontSize: FontSize.md - 1,
     marginTop: -Spacing.md,
     marginBottom: Spacing.md,
   },
-  lastTime: {
+  last: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.md,
     marginTop: Spacing.md,
-    paddingBottom: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
   },
-  lastTimeText: {
-    flex: 1,
-    paddingRight: Spacing.md,
-  },
-  lastTimeLabel: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-  },
-  lastTimeSets: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    marginTop: 4,
-  },
-  copyButton: {
-    minHeight: 44,
-    minWidth: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  useLast: {
-    color: Colors.text,
-    fontSize: FontSize.sm,
-    fontWeight: '700',
-  },
-  columnHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.sm,
-  },
-  columnText: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'center',
-  },
+  lastText: { flex: 1, color: Colors.textSecondary, fontSize: FontSize.md, lineHeight: 22 },
+  copyButton: { minHeight: 48, justifyContent: 'center' },
+  copyText: { color: Colors.text, fontSize: FontSize.md, fontWeight: '700', textDecorationLine: 'underline' },
+  rows: { marginTop: Spacing.sm },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: Spacing.sm,
+    justifyContent: 'space-between',
+    minHeight: 48,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
-  setNumber: {
-    flex: 0,
-    width: 40,
-    alignItems: 'center',
+  rowLabel: { color: Colors.textMuted, fontSize: FontSize.md, fontWeight: '500' },
+  rowValue: { color: Colors.textSecondary, fontFamily: Fonts.numberSemi, fontSize: FontSize.lg },
+  rowLabelActive: { color: Colors.text },
+  // The set being logged: a white sheet with giant numbers.
+  sheet: {
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    marginTop: Spacing.md,
   },
-  setNumberText: {
-    color: Colors.text,
-    fontSize: FontSize.md,
-    fontWeight: '700',
-  },
-  input: {
-    flex: 1,
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sheetTitle: { color: Colors.primaryText, fontFamily: Fonts.display, fontSize: FontSize.xxl, letterSpacing: -0.6 },
+  removeButton: { minHeight: 48, minWidth: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  removeText: { color: Colors.inkMuted, fontSize: FontSize.md, fontWeight: '600' },
+  field: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
+  fieldMiddle: { flex: 1, alignItems: 'center' },
+  bigInput: {
+    alignSelf: 'stretch',
+    color: Colors.primaryText,
+    fontFamily: Fonts.number,
+    fontSize: 76,
+    letterSpacing: -3,
     textAlign: 'center',
-    marginHorizontal: 4,
-    color: Colors.text,
+    height: 88,
+    padding: 0,
   },
-  deleteButton: {
-    width: 44,
-    height: 48,
+  fieldLabel: { color: Colors.inkMuted, fontSize: FontSize.md, fontWeight: '600', marginTop: -4 },
+  stepButton: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: Colors.sheetField,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  deleteText: {
-    color: Colors.textSecondary,
-    fontSize: 26,
-  },
+  stepBar: { position: 'absolute', width: 20, height: 3, borderRadius: 2, backgroundColor: Colors.primaryText },
+  stepBarUp: { transform: [{ rotate: '90deg' }] },
   error: {
     color: Colors.danger,
     fontSize: FontSize.sm,
-    marginTop: Spacing.xs,
+    marginTop: Spacing.md,
   },
-  addButton: {
-    marginTop: Spacing.sm,
-  },
-  saveButton: {
-    marginTop: Spacing.sm,
+  footer: {
+    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    backgroundColor: Colors.background,
   },
 });

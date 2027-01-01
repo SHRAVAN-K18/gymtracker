@@ -5,7 +5,7 @@ import { Colors } from '@/constants/theme';
 export type ChartPoint = {
   key: string | number;
   value: number;
-  // Drawn green, e.g. a personal record.
+  // Drawn gold, e.g. a personal record.
   highlight?: boolean;
 };
 
@@ -84,8 +84,8 @@ export function LineChart({
                 left: x - size / 2,
                 top: y - size / 2,
               },
-              point.highlight && styles.dotHighlight,
               isLast && styles.dotLast,
+              point.highlight && styles.dotHighlight,
             ]}
           />
         );
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
   },
   dot: { position: 'absolute', backgroundColor: Colors.textSecondary },
-  dotHighlight: { backgroundColor: Colors.success },
+  dotHighlight: { backgroundColor: Colors.record },
   dotLast: {
     backgroundColor: Colors.accent,
     borderWidth: 2,

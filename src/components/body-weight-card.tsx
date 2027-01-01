@@ -1,10 +1,11 @@
 import { Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 
 import { formatNumber, shortDate } from '@/components/exercise-graph';
 import { LineChart } from '@/components/line-chart';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useBodyWeights } from '@/hooks/use-body-weights';
 
 const CHART_HEIGHT = 90;
@@ -78,7 +79,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    padding: Spacing.md,
+    padding: Spacing.lg,
   },
   pressed: { opacity: 0.85 },
   topRow: {
@@ -86,8 +87,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  title: { color: Colors.text, fontSize: FontSize.lg, fontWeight: '700' },
-  link: { color: Colors.accent, fontSize: FontSize.md, fontWeight: '600' },
+  title: { color: Colors.text, fontFamily: Fonts.heading, fontSize: FontSize.xl },
+  link: { color: Colors.link, fontFamily: Fonts.heading, fontSize: 16, },
   empty: { color: Colors.textMuted, fontSize: FontSize.sm, marginTop: Spacing.sm },
   valueRow: {
     flexDirection: 'row',
@@ -95,7 +96,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginTop: Spacing.sm,
   },
-  value: { color: Colors.text, fontSize: FontSize.xxl, fontWeight: '800' },
+  value: { color: Colors.text, fontFamily: Fonts.number, fontSize: 56, letterSpacing: -2, fontVariant: ['tabular-nums'] },
   change: { color: Colors.textSecondary, fontSize: FontSize.xs },
   chart: { height: CHART_HEIGHT, marginTop: Spacing.sm },
 });

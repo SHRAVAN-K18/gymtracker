@@ -1,13 +1,14 @@
 import { Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BodyWeightCard } from '@/components/body-weight-card';
 import { ExerciseGraph } from '@/components/exercise-graph';
 import { SwipeCarousel } from '@/components/swipe-carousel';
 import { EmptyState, Header, LoadingState, Screen } from '@/components/ui';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Radius, Spacing } from '@/constants/theme';
 import { Group, loadGroups } from '@/lib/progress-data';
 
 export default function ProgressScreen() {
@@ -123,12 +124,12 @@ function GroupCard({ group }: { group: Group }) {
 
 const styles = StyleSheet.create({
   loading: { height: 160 },
-  sectionTitle: { color: Colors.text, fontSize: FontSize.lg, fontWeight: '700', marginTop: Spacing.sm },
+  sectionTitle: { color: Colors.text, fontFamily: Fonts.heading, fontSize: FontSize.xl, marginTop: Spacing.sm },
   emptyText: { color: Colors.textMuted, fontSize: FontSize.sm, lineHeight: 20 },
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    padding: Spacing.md,
+    padding: Spacing.lg,
   },
   topRow: {
     flexDirection: 'row',
@@ -136,12 +137,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: Spacing.md,
   },
-  groupTitle: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '800',
-  },
+  groupTitle: { color: Colors.text, fontFamily: Fonts.heading, fontSize: FontSize.xxl, letterSpacing: -0.5 },
   groupMeta: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
-  open: { color: Colors.accent, fontSize: FontSize.md, fontWeight: '600' },
+  open: { color: Colors.link, fontFamily: Fonts.heading, fontSize: 16, },
   recordLine: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: Spacing.sm },
 });

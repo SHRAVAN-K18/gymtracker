@@ -1,6 +1,7 @@
 import { Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExerciseGraph } from '@/components/exercise-graph';
@@ -92,7 +93,7 @@ function ExerciseGraphCard({ slide }: { slide: Slide }) {
         ) : (
           <View />
         )}
-        <Text style={styles.open}>Details ›</Text>
+        <Text style={styles.open}>Details</Text>
       </View>
     </Pressable>
   );
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    padding: Spacing.md,
+    padding: Spacing.lg,
   },
   cardPressed: { opacity: 0.85 },
   footerRow: {

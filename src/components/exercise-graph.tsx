@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 
 import { LineChart } from '@/components/line-chart';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Spacing } from '@/constants/theme';
 import { Slide } from '@/lib/progress-data';
 
 const CHART_HEIGHT = 140;
@@ -26,25 +27,24 @@ export function ExerciseGraph({
 
   return (
     <View>
-      <View style={styles.titleRow}>
-        <View style={styles.titleText}>
-          <Text style={styles.exerciseName} numberOfLines={1}>
-            {slide.name}
-          </Text>
-          {showMuscle && <Text style={styles.muscle}>{slide.muscleGroup}</Text>}
-        </View>
+      <Text style={styles.exerciseName} numberOfLines={1}>
+        {slide.name}
+      </Text>
+      {showMuscle && <Text style={styles.muscle}>{slide.muscleGroup}</Text>}
 
-        <View style={styles.valueBlock}>
-          <Text style={styles.value}>{formatNumber(last.est_1rm)} kg</Text>
-          <Text style={styles.changeMuted}>
-            est. 1RM
-            {showChange && (
-              <Text style={[styles.change, change < 0 && styles.changeDown]}>
-                {'  '}
-                {change >= 0 ? '▲' : '▼'} {Math.abs(change).toFixed(1)}%
-              </Text>
-            )}
-          </Text>
+      <View style={styles.valueRow}>
+        <Text style={styles.value} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+          {formatNumber(last.est_1rm)}
+        </Text>
+        <View style={styles.valueNotes}>
+          <Text style={styles.changeMuted}>kg est. 1RM</Text>
+          {showChange && (
+            <Text style={[styles.change, change < 0 && styles.changeDown]}>
+              {change === 0
+                ? 'No change yet'
+                : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change).toFixed(1)}%`}
+            </Text>
+          )}
         </View>
       </View>
 
@@ -84,16 +84,15 @@ export function shortDate(dateStr: string) {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.sm },
-  titleText: { flex: 1, paddingRight: Spacing.sm },
-  exerciseName: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
-  muscle: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
-  valueBlock: { alignItems: 'flex-end' },
-  value: { color: Colors.text, fontSize: FontSize.xl, fontWeight: '800' },
-  change: { color: Colors.success, fontWeight: '700' },
+  exerciseName: { color: Colors.text, fontSize: FontSize.lg, fontWeight: '600' },
+  muscle: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: 2 },
+  valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm + 4, marginBottom: Spacing.sm },
+  value: { color: Colors.text, fontFamily: Fonts.number, fontSize: 84, lineHeight: 88, letterSpacing: -3.4 },
+  valueNotes: { paddingBottom: 14 },
+  change: { color: Colors.text, fontSize: FontSize.md, fontWeight: '700' },
   changeDown: { color: Colors.danger },
-  changeMuted: { color: Colors.textMuted, fontSize: FontSize.xs, marginTop: 2 },
+  changeMuted: { color: Colors.textSecondary, fontSize: FontSize.sm },
   chartArea: { height: CHART_HEIGHT, width: '100%' },
   axisRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.sm },
-  axisText: { color: Colors.textMuted, fontSize: 11 },
+  axisText: { color: Colors.textMuted, fontSize: FontSize.xs },
 });

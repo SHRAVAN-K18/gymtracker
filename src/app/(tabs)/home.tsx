@@ -1,103 +1,78 @@
 import { Href, router, useFocusEffect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
-  Image,
+  Animated,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
-  Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, LoadingState, Screen } from '@/components/ui';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
-import { useProfile } from '@/hooks/use-profile';
+import { Text } from '@/components/text';
+import { Chevron, LoadingState, Screen } from '@/components/ui';
+import { Colors, Fonts, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useTemplates } from '@/hooks/use-templates';
+import { calculateWeekStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
+import { toKey } from '@/lib/dates';
 import { FREE_TEMPLATE_LIMIT, PAYMENTS_LIVE, showUpgrade, TEMPLATE_LIMIT_MESSAGE } from '@/lib/premium';
 import { usePremium } from '@/lib/premium-context';
-import { calculateWeekStreak, useWorkoutHistory } from '@/hooks/use-workout-history';
-import { useAuth } from '@/lib/auth-context';
-import { toKey } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import { Template, WorkoutSession } from '@/lib/types';
 
-const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+// How much of the next workout shows above the tab bar.
+const PEEK = 92;
+
+type Week = {
+  days: { name: string; trained: boolean; isToday: boolean }[];
+  count: number;
+  volume: number;
+  streak: number;
+};
+
+// One workout fills the screen at a time. Swipe up for the next: each template
+// is a page, and the last page starts an empty workout.
 export default function HomeScreen() {
-  const insets = useSafeAreaInsets();
-  const { session } = useAuth();
   const { sessions, loading, error, reload } = useWorkoutHistory(60);
-  const { profile, reload: reloadProfile } = useProfile();
-  const { templates, reload: reloadTemplates } = useTemplates();
+  const { templates, loading: templatesLoading, reload: reloadTemplates } = useTemplates();
   const { isPremium } = usePremium();
 
   // Which button is starting a workout: 'blank', a template id, or null.
   const [starting, setStarting] = useState<'blank' | number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [height, setHeight] = useState(0);
+  const [page, setPage] = useState(0);
+  const [focused, setFocused] = useState(true);
+  const [scrollY] = useState(() => new Animated.Value(0));
   const firstFocus = useRef(true);
 
   // Refresh when coming back to this screen (skip the initial focus, the hooks already load).
   useFocusEffect(
     useCallback(() => {
+      setFocused(true);
       if (firstFocus.current) {
         firstFocus.current = false;
-        return;
+      } else {
+        reload();
+        reloadTemplates();
       }
-      reload();
-      reloadProfile();
-      reloadTemplates();
-    }, [reload, reloadProfile, reloadTemplates])
+      return () => setFocused(false);
+    }, [reload, reloadTemplates])
   );
 
-  const fullName =
-    profile?.full_name?.trim() ||
-    (session?.user.user_metadata?.full_name as string | undefined)?.trim();
-  const initial = (fullName || session?.user.email || 'G').charAt(0).toUpperCase();
-
-  const weekStreak = calculateWeekStreak(sessions);
-
-  const insights = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayKey = toKey(today);
-    const trained = new Set(sessions.map((s) => s.workout_date));
-
-    // Week runs Monday to Sunday.
-    const offset = (today.getDay() + 6) % 7;
-    const monday = new Date(today);
-    monday.setDate(today.getDate() - offset);
-    const mondayKey = toKey(monday);
-
-    const week = Array.from({ length: 7 }, (_, i) => {
-      const day = new Date(monday);
-      day.setDate(monday.getDate() + i);
-      const key = toKey(day);
-      return {
-        key,
-        label: DAY_LABELS[i],
-        date: day.getDate(),
-        isToday: key === todayKey,
-        isFuture: key > todayKey,
-        trained: trained.has(key),
-      };
-    });
-
-    const monthPrefix = todayKey.slice(0, 7);
-
-    return {
-      week,
-      trainedToday: trained.has(todayKey),
-      thisWeek: sessions.filter((s) => s.workout_date >= mondayKey).length,
-      thisMonth: sessions.filter((s) => s.workout_date.startsWith(monthPrefix)).length,
-    };
-  }, [sessions]);
+  const week = useMemo(() => summariseWeek(sessions), [sessions]);
 
   async function onRefresh() {
     setRefreshing(true);
-    await Promise.all([reload(), reloadProfile(), reloadTemplates()]);
+    await Promise.all([reload(), reloadTemplates()]);
     setRefreshing(false);
   }
 
@@ -138,530 +113,497 @@ export default function HomeScreen() {
     });
   }
 
-  const showSpinner = loading && sessions.length === 0;
+  function createTemplate() {
+    if (PAYMENTS_LIVE && !isPremium && templates.length >= FREE_TEMPLATE_LIMIT) {
+      showUpgrade(TEMPLATE_LIMIT_MESSAGE);
+    } else {
+      router.push('/template-edit' as Href);
+    }
+  }
 
-  const startBlock = (
-    <View style={styles.startBlock}>
-      <Button
-        label={insights.trainedToday ? 'Start another workout' : 'Start workout'}
-        loading={starting === 'blank'}
-        onPress={() => startWorkout()}
-      />
-    </View>
-  );
+  const pageCount = templates.length + 1;
+  const interval = height - PEEK;
+  const current = Math.min(page, pageCount - 1);
+
+  function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (interval <= 0) return;
+    setPage(Math.max(0, Math.round(event.nativeEvent.contentOffset.y / interval)));
+  }
+
+  const waiting = (loading && sessions.length === 0) || (templatesLoading && templates.length === 0);
 
   return (
-    <Screen>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + Spacing.lg, paddingBottom: Spacing.xl },
-        ]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Colors.text}
-            colors={[Colors.text]}
-            progressBackgroundColor={Colors.surfaceElevated}
+    <Screen onLayout={(event) => setHeight(Math.round(event.nativeEvent.layout.height))}>
+      {focused && !waiting && current % 2 === 1 && <StatusBar style="dark" />}
+      {waiting || height === 0 ? (
+        <LoadingState />
+      ) : (
+        <Animated.ScrollView
+          showsVerticalScrollIndicator={false}
+          snapToInterval={interval}
+          disableIntervalMomentum
+          decelerationRate="fast"
+          scrollEventThrottle={16}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: true,
+            listener: onScroll,
+          })}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.text}
+              colors={[Colors.text]}
+              progressBackgroundColor={Colors.surfaceElevated}
+            />
+          }>
+          {templates.map((template, index) => {
+            const lift = topLift(sessions, template);
+            const count = template.exercises.length;
+            return (
+              <Page
+                key={template.id}
+                index={index}
+                current={current}
+                pageCount={pageCount}
+                height={height}
+                scrollY={scrollY}
+                title={template.name}
+                detail={`${count} ${count === 1 ? 'exercise' : 'exercises'}`}
+                detailAction="Edit"
+                onDetail={() => router.push(`/template-edit?templateId=${template.id}` as Href)}
+                number={lift ? String(lift.weight) : String(count)}
+                numberLabel={lift ? `${lift.name}, kg` : count === 1 ? 'exercise to log' : 'exercises to log'}
+                numberNote={lift ? `Last time × ${lift.reps}` : 'Not logged yet'}
+                week={week}
+                error={error && sessions.length === 0 ? error : null}
+                onRetry={reload}
+                startLabel="Start workout"
+                starting={starting === template.id}
+                disabled={starting !== null}
+                onStart={() => startWorkout(template)}
+                secondLabel="Start empty instead"
+                onSecond={() => startWorkout()}
+              />
+            );
+          })}
+          <Page
+            index={templates.length}
+            current={current}
+            pageCount={pageCount}
+            height={height}
+            scrollY={scrollY}
+            title="Empty workout"
+            detail="Add exercises as you go"
+            number={String(week.count)}
+            numberLabel={week.count === 1 ? 'workout this week' : 'workouts this week'}
+            numberNote={`${formatVolume(week.volume)} kg lifted`}
+            week={week}
+            error={error && sessions.length === 0 ? error : null}
+            onRetry={reload}
+            startLabel="Start empty workout"
+            starting={starting === 'blank'}
+            disabled={starting !== null}
+            onStart={() => startWorkout()}
+            secondLabel="Create a template"
+            onSecond={createTemplate}
           />
-        }>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Text style={styles.date}>{formatToday()}</Text>
-            <Text style={styles.greeting} numberOfLines={1} accessibilityRole="header">
-              {greeting()}
-            </Text>
-          </View>
-          <Pressable
-            style={styles.avatar}
-            onPress={() => router.push('/profile' as Href)}
-            accessibilityRole="button"
-            accessibilityLabel="Open your profile"
-            hitSlop={8}>
-            {profile?.avatar_url ? (
-              <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
-            ) : (
-              <Text style={styles.avatarText}>{initial}</Text>
-            )}
-          </Pressable>
-        </View>
-
-        {showSpinner ? (
-          <>
-            <View style={styles.spinner}>
-              <LoadingState />
-            </View>
-            {startBlock}
-          </>
-        ) : error && sessions.length === 0 ? (
-          <>
-            <Card style={styles.errorCard}>
-              <Text style={styles.errorTitle}>Couldn't load your workouts</Text>
-              <Text style={styles.errorText}>Check your connection and try again.</Text>
-              <Button label="Try again" variant="secondary" onPress={reload} />
-            </Card>
-            {startBlock}
-          </>
-        ) : (
-          <>
-            <Card style={styles.weekCard}>
-              <View style={styles.weekTop}>
-                <View style={styles.weekMain}>
-                  <Text style={styles.weekCount}>{insights.thisWeek}</Text>
-                  <Text style={styles.weekCountLabel}>
-                    {insights.thisWeek === 1 ? 'workout' : 'workouts'}
-                    {'\n'}this week
-                  </Text>
-                </View>
-                <View style={styles.weekStats}>
-                  <View style={styles.weekStat}>
-                    <Text style={styles.weekStatValue}>
-                      {weekStreak} {weekStreak === 1 ? 'week' : 'weeks'}
-                    </Text>
-                    <Text style={styles.weekStatLabel}>streak</Text>
-                  </View>
-                  <View style={styles.weekStat}>
-                    <Text style={styles.weekStatValue}>{insights.thisMonth}</Text>
-                    <Text style={styles.weekStatLabel}>this month</Text>
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.weekRow}>
-                {insights.week.map((day) => (
-                  <View
-                    key={day.key}
-                    style={styles.dayColumn}
-                    accessible
-                    accessibilityLabel={`${day.label} ${day.date}${day.trained ? ', trained' : ''}${
-                      day.isToday ? ', today' : ''
-                    }`}>
-                    <Text style={[styles.dayLabel, day.isToday && styles.dayLabelToday]}>
-                      {day.label}
-                    </Text>
-                    <View
-                      style={[
-                        styles.dayDot,
-                        day.trained && styles.dayDotTrained,
-                        day.isToday && !day.trained && styles.dayDotToday,
-                      ]}>
-                      <Text
-                        style={[
-                          styles.dayDate,
-                          day.isFuture && styles.dayDateFuture,
-                          day.trained && styles.dayDateTrained,
-                        ]}>
-                        {day.date}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </Card>
-
-            {startBlock}
-
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle} accessibilityRole="header">
-                  Templates
-                </Text>
-                <Pressable
-                  onPress={() =>
-                    PAYMENTS_LIVE && !isPremium && templates.length >= FREE_TEMPLATE_LIMIT
-                      ? showUpgrade(TEMPLATE_LIMIT_MESSAGE)
-                      : router.push('/template-edit' as Href)
-                  }
-                  style={styles.linkTarget}
-                  accessibilityRole="button"
-                  accessibilityLabel="Create a template">
-                  <Text style={styles.link}>New</Text>
-                </Pressable>
-              </View>
-
-              {templates.length === 0 ? (
-                <Card>
-                  <Text style={styles.emptyText}>
-                    Save a routine you repeat, like Push Day, and start it in one tap.
-                  </Text>
-                </Card>
-              ) : (
-                templates.map((template) => (
-                  <Card key={template.id} style={styles.templateCard}>
-                    <Pressable
-                      style={styles.templateText}
-                      onPress={() => router.push(`/template-edit?templateId=${template.id}` as Href)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit ${template.name}`}>
-                      <Text style={styles.templateName} numberOfLines={1}>
-                        {template.name}
-                      </Text>
-                      <Text style={styles.templateMeta} numberOfLines={1}>
-                        {template.exercises.length === 0
-                          ? 'No exercises'
-                          : `${template.exercises.length} ${
-                              template.exercises.length === 1 ? 'exercise' : 'exercises'
-                            } · ${template.exercises.map((e) => e.name).join(', ')}`}
-                      </Text>
-                    </Pressable>
-                    <Button
-                      label="Start"
-                      variant="secondary"
-                      style={styles.templateStart}
-                      loading={starting === template.id}
-                      onPress={() => startWorkout(template)}
-                      accessibilityLabel={`Start ${template.name}`}
-                    />
-                  </Card>
-                ))
-              )}
-            </View>
-
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle} accessibilityRole="header">
-                  Recent workouts
-                </Text>
-                {sessions.length > 0 && (
-                  <Pressable
-                    onPress={() => router.push('/history' as Href)}
-                    style={styles.linkTarget}
-                    accessibilityRole="button"
-                    accessibilityLabel="View full workout history">
-                    <Text style={styles.link}>See all</Text>
-                  </Pressable>
-                )}
-              </View>
-
-              {sessions.length > 0 ? (
-                sessions.slice(0, 3).map((item) => <RecentWorkout key={item.id} session={item} />)
-              ) : (
-                <Card>
-                  <Text style={styles.emptyText}>
-                    No workouts yet. Your sessions will show up here.
-                  </Text>
-                </Card>
-              )}
-            </View>
-          </>
-        )}
-      </ScrollView>
+        </Animated.ScrollView>
+      )}
     </Screen>
   );
 }
 
-function RecentWorkout({ session }: { session: WorkoutSession }) {
-  const entries = Object.keys(groupByExercise(session));
-  const sets = session.workout_sets.length;
+function Page({
+  index,
+  current,
+  pageCount,
+  height,
+  scrollY,
+  title,
+  detail,
+  detailAction,
+  onDetail,
+  number,
+  numberLabel,
+  numberNote,
+  week,
+  error,
+  onRetry,
+  startLabel,
+  starting,
+  disabled,
+  onStart,
+  secondLabel,
+  onSecond,
+}: {
+  index: number;
+  current: number;
+  pageCount: number;
+  height: number;
+  scrollY: Animated.Value;
+  title: string;
+  detail: string;
+  detailAction?: string;
+  onDetail?: () => void;
+  number: string;
+  numberLabel: string;
+  numberNote: string;
+  week: Week;
+  error: string | null;
+  onRetry: () => void;
+  startLabel: string;
+  starting: boolean;
+  disabled: boolean;
+  onStart: () => void;
+  secondLabel: string;
+  onSecond: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+
+  // Pages alternate black and white, so the next one always shows as a sheet.
+  const white = index % 2 === 1;
+  const ground = white ? Colors.primary : Colors.background;
+  const ink = white ? Colors.primaryText : Colors.text;
+  const quiet = white ? Colors.inkMuted : Colors.textSecondary;
+
+  const interval = height - PEEK;
+  const last = index === pageCount - 1;
+  const active = index === current;
+  const top = insets.top + Spacing.md;
+
+  // The number takes the room that's left, up to half the width per digit.
+  const room = interval - top - 320 * Math.max(1, Math.min(fontScale, 1.3));
+  const fit = (width - Spacing.lg * 2) / (Math.max(2, number.length) * 0.6);
+  const numberSize = Math.round(Math.max(72, Math.min(room, fit, 250)));
+
+  // While a page peeks, its title sits near its top edge; it settles below the
+  // status bar as the page comes up.
+  const settle =
+    index === 0
+      ? 0
+      : scrollY.interpolate({
+          inputRange: [(index - 1) * interval, index * interval],
+          outputRange: [Spacing.lg + 4 - top, 0],
+          extrapolate: 'clamp',
+        });
 
   return (
-    <Pressable
-      onPress={() => router.push('/history' as Href)}
-      style={({ pressed }) => pressed && styles.pressed}
-      accessibilityRole="button"
-      accessibilityLabel={`${formatDate(session.workout_date)}, ${entries.length} exercises, ${sets} sets. Open history`}>
-      <Card style={styles.recentCard}>
-        <View style={styles.recentText}>
-          <Text style={styles.recentDate}>{formatDate(session.workout_date)}</Text>
-          <Text style={styles.recentMeta} numberOfLines={1}>
-            {entries.length} {entries.length === 1 ? 'exercise' : 'exercises'} · {sets}{' '}
-            {sets === 1 ? 'set' : 'sets'}
+    <View
+      style={{ height: last ? height : interval, backgroundColor: white ? Colors.background : Colors.primary }}
+      // Only the page on screen is read out.
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
+      <View
+        style={[
+          styles.page,
+          { backgroundColor: ground, paddingTop: top, paddingBottom: last ? PEEK : Spacing.md },
+          index > 0 && styles.sheet,
+        ]}>
+        <Animated.View style={[styles.titleRow, { transform: [{ translateY: settle }] }]}>
+          <Text
+            style={[styles.title, { color: ink }]}
+            numberOfLines={active ? 2 : 1}
+            maxFontSizeMultiplier={1.15}
+            accessibilityRole="header">
+            {title}
           </Text>
-          {entries.length > 0 && (
-            <Text style={styles.recentNames} numberOfLines={1}>
-              {entries.join(', ')}
-            </Text>
+          {active ? (
+            <View style={styles.dots}>
+              {Array.from({ length: pageCount }, (_, i) => (
+                <View
+                  key={i}
+                  style={[styles.dot, { backgroundColor: ink }, i === index ? styles.dotActive : styles.dotQuiet]}
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.peekChevron}>
+              <Chevron direction="up" color={ink} size={13} />
+            </View>
           )}
-        </View>
-        <View style={styles.chevron} />
-      </Card>
-    </Pressable>
+        </Animated.View>
+
+        <Pressable
+          onPress={onDetail}
+          disabled={!onDetail}
+          style={styles.detail}
+          accessibilityRole={onDetail ? 'button' : 'text'}
+          accessibilityLabel={onDetail ? `${detail}. Edit ${title}` : detail}>
+          <Text style={[styles.detailText, { color: quiet }]}>{detail}</Text>
+          {detailAction && <Text style={[styles.detailAction, { color: ink }]}>{detailAction}</Text>}
+        </Pressable>
+
+        {error ? (
+          <View style={styles.middle}>
+            <Text style={[styles.errorTitle, { color: ink }]}>Couldn’t load your workouts</Text>
+            <Text style={[styles.detailText, { color: quiet }]}>
+              Check your connection. You can still start a workout.
+            </Text>
+            <Pressable onPress={onRetry} style={styles.second} accessibilityRole="button">
+              <Text style={[styles.secondText, { color: ink }]}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <View style={styles.middle}>
+              <Text
+                style={[
+                  styles.number,
+                  {
+                    color: ink,
+                    fontSize: numberSize,
+                    lineHeight: Math.round(numberSize * 1.02),
+                    letterSpacing: -numberSize * 0.04,
+                    // Line the digits up with the text below them.
+                    marginLeft: -numberSize * 0.03,
+                  },
+                ]}
+                numberOfLines={1}
+                allowFontScaling={false}>
+                {number}
+              </Text>
+              <View style={styles.numberRow}>
+                <Text style={[styles.numberLabel, { color: ink }]} numberOfLines={1}>
+                  {numberLabel}
+                </Text>
+                <Text style={[styles.numberNote, { color: ink }]}>{numberNote}</Text>
+              </View>
+            </View>
+
+            <View
+              accessible
+              accessibilityLabel={`${weekLine(week)}. Trained: ${
+                week.days.filter((d) => d.trained).map((d) => d.name).join(', ') || 'no days yet'
+              }`}>
+              <View style={styles.week}>
+                {week.days.map((day) => (
+                  <View key={day.name} style={styles.day}>
+                    <View style={[styles.bar, { backgroundColor: ink }, !day.trained && styles.barQuiet]} />
+                    <Text style={[styles.dayLetter, { color: day.isToday ? ink : quiet }, day.isToday && styles.today]}>
+                      {day.name[0]}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={[styles.weekText, { color: quiet }]}>{weekLine(week)}</Text>
+            </View>
+          </>
+        )}
+
+        <Pressable
+          onPress={onStart}
+          disabled={disabled}
+          style={({ pressed }) => [styles.start, { backgroundColor: ink }, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={`${startLabel}: ${title}`}>
+          {starting ? (
+            <ActivityIndicator color={ground} />
+          ) : (
+            <Text style={[styles.startText, { color: ground }]}>{startLabel}</Text>
+          )}
+        </Pressable>
+        <Pressable
+          onPress={onSecond}
+          disabled={disabled}
+          style={({ pressed }) => [styles.second, pressed && styles.pressed]}
+          accessibilityRole="button">
+          <Text style={[styles.secondText, { color: ink }]}>{secondLabel}</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
-function groupByExercise(session: WorkoutSession) {
-  const sorted = [...session.workout_sets].sort((a, b) => a.id - b.id);
-  const groups: Record<string, { weight: number; reps: number }[]> = {};
-  for (const set of sorted) {
-    const name = set.exercise?.name ?? 'Exercise';
-    groups[name] = groups[name] ?? [];
-    groups[name].push({ weight: set.weight, reps: set.reps });
-  }
-  return groups;
-}
-
-function formatToday() {
-  return new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-}
-
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 5) return 'Late session?';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-function formatDate(dateStr: string) {
-  const date = new Date(dateStr + 'T00:00:00');
+function summariseWeek(sessions: WorkoutSession[]): Week {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const diffDays = Math.round((today.getTime() - date.getTime()) / 86400000);
+  const todayKey = toKey(today);
+  const trained = new Set(sessions.map((s) => s.workout_date));
 
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  // Week runs Monday to Sunday.
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const mondayKey = toKey(monday);
+  const thisWeek = sessions.filter((s) => s.workout_date >= mondayKey);
+
+  return {
+    days: DAY_NAMES.map((name, i) => {
+      const day = new Date(monday);
+      day.setDate(monday.getDate() + i);
+      const key = toKey(day);
+      return { name, trained: trained.has(key), isToday: key === todayKey };
+    }),
+    count: thisWeek.length,
+    volume: thisWeek.reduce(
+      (sum, s) => sum + s.workout_sets.reduce((acc, set) => acc + Number(set.weight) * Number(set.reps), 0),
+      0
+    ),
+    streak: calculateWeekStreak(sessions),
+  };
+}
+
+// Heaviest set from the last workout that included any of the template's exercises.
+function topLift(sessions: WorkoutSession[], template: Template) {
+  const ids = new Set(template.exercises.map((e) => Number(e.id)));
+  for (const session of sessions) {
+    const sets = session.workout_sets.filter((s) => ids.has(Number(s.exercise_id)));
+    if (sets.length === 0) continue;
+    const best = sets.reduce((a, b) =>
+      Number(b.weight) > Number(a.weight) ||
+      (Number(b.weight) === Number(a.weight) && Number(b.reps) > Number(a.reps))
+        ? b
+        : a
+    );
+    return { name: best.exercise?.name ?? 'Top lift', weight: Number(best.weight), reps: Number(best.reps) };
+  }
+  return null;
+}
+
+function weekLine(week: Week) {
+  return `${week.count} ${week.count === 1 ? 'workout' : 'workouts'} this week, ${week.streak} week streak`;
+}
+
+function formatVolume(kg: number) {
+  if (kg >= 1000) return `${(kg / 1000).toFixed(1)}k`;
+  return String(Math.round(kg));
 }
 
 const styles = StyleSheet.create({
-  content: {
+  page: {
+    flex: 1,
     paddingHorizontal: Spacing.lg,
+  },
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.75,
   },
-  header: {
+  titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.lg,
+    alignItems: 'flex-start',
+    gap: Spacing.md,
   },
-  headerText: {
+  title: {
     flex: 1,
-    paddingRight: Spacing.md,
+    fontFamily: Fonts.display,
+    fontSize: 44,
+    lineHeight: 46,
+    letterSpacing: -1.3,
   },
-  date: {
-    color: Colors.textMuted,
-    fontSize: FontSize.md - 1,
+  dots: {
+    gap: 6,
+    paddingTop: 8,
   },
-  greeting: {
-    color: Colors.text,
-    fontSize: FontSize.display - 2,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    marginTop: 2,
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.surfaceElevated,
+  dotActive: {
+    height: 24,
+  },
+  dotQuiet: {
+    opacity: 0.35,
+  },
+  peekChevron: {
+    width: 24,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
-  avatarImage: {
-    width: 44,
-    height: 44,
-  },
-  avatarText: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-  },
-  startBlock: {
-    marginTop: Spacing.lg,
-  },
-  spinner: {
-    height: 160,
-  },
-  weekCard: {
-    gap: Spacing.lg,
-  },
-  weekTop: {
+  detail: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.md,
+    minHeight: 48,
   },
-  weekMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm + 4,
-  },
-  weekCount: {
-    color: Colors.accent,
-    fontSize: 56,
-    lineHeight: 60,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -1,
-  },
-  weekCountLabel: {
-    color: Colors.text,
+  detailText: {
     fontSize: FontSize.md,
-    fontWeight: '600',
-    lineHeight: 21,
   },
-  weekStats: {
-    gap: Spacing.sm + 2,
-    alignItems: 'flex-end',
-  },
-  weekStat: {
-    alignItems: 'flex-end',
-  },
-  weekStatValue: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
+  detailAction: {
+    fontSize: FontSize.md,
     fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    textDecorationLine: 'underline',
   },
-  weekStatLabel: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs + 1,
+  middle: {
+    flex: 1,
+    justifyContent: 'center',
   },
-  weekRow: {
+  number: {
+    fontFamily: Fonts.display,
+  },
+  numberRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: Spacing.md,
   },
-  dayColumn: {
-    alignItems: 'center',
-    gap: 8,
+  numberLabel: {
     flex: 1,
-  },
-  dayLabel: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.lg,
     fontWeight: '600',
   },
-  dayLabelToday: {
-    color: Colors.text,
-    fontWeight: '700',
-  },
-  // A circle per day: solid green once you've trained that day.
-  dayDot: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayDotTrained: {
-    backgroundColor: Colors.accent,
-  },
-  dayDotToday: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderColor: Colors.accent,
-  },
-  dayDate: {
-    color: Colors.text,
-    fontSize: FontSize.sm + 1,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  dayDateFuture: {
-    color: Colors.textMuted,
-  },
-  dayDateTrained: {
-    color: Colors.accentText,
-  },
-  section: {
-    marginTop: Spacing.xl,
-    gap: Spacing.sm + 2,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '700',
-  },
-  linkTarget: {
-    minHeight: 44,
-    minWidth: 44,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  link: {
-    color: Colors.accent,
-    fontSize: FontSize.md,
+  numberNote: {
+    fontSize: FontSize.lg,
     fontWeight: '600',
-  },
-  recentCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing.md,
-  },
-  recentText: {
-    flex: 1,
-    paddingRight: Spacing.md,
-  },
-  recentDate: {
-    color: Colors.text,
-    fontSize: FontSize.md + 1,
-    fontWeight: '600',
-  },
-  recentMeta: {
-    color: Colors.textMuted,
-    fontSize: FontSize.sm,
-    marginTop: 3,
-  },
-  recentNames: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    marginTop: 2,
-  },
-  // A right-pointing chevron: two borders of a square, turned 45 degrees.
-  chevron: {
-    width: 9,
-    height: 9,
-    borderRightWidth: 2,
-    borderTopWidth: 2,
-    borderColor: Colors.textMuted,
-    transform: [{ rotate: '45deg' }],
-  },
-  templateCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing.md,
-  },
-  templateText: {
-    flex: 1,
-    paddingRight: Spacing.md,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  templateName: {
-    color: Colors.text,
-    fontSize: FontSize.md + 1,
-    fontWeight: '600',
-  },
-  templateMeta: {
-    color: Colors.textMuted,
-    fontSize: FontSize.sm,
-    marginTop: 3,
-  },
-  templateStart: {
-    minHeight: 44,
-    paddingVertical: 10,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.pill,
-  },
-  emptyText: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.md,
-    lineHeight: 22,
-  },
-  errorCard: {
-    gap: Spacing.sm,
   },
   errorTitle: {
-    color: Colors.text,
-    fontSize: FontSize.md,
+    fontFamily: Fonts.display,
+    fontSize: FontSize.xxl,
+    marginBottom: Spacing.sm,
+  },
+  week: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  day: {
+    flex: 1,
+    gap: 4,
+  },
+  bar: {
+    height: 8,
+    borderRadius: 4,
+  },
+  barQuiet: {
+    opacity: 0.22,
+  },
+  dayLetter: {
+    fontSize: FontSize.xs,
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  today: {
     fontWeight: '700',
   },
-  errorText: {
-    color: Colors.textMuted,
+  weekText: {
     fontSize: FontSize.sm,
+    marginTop: 2,
+  },
+  start: {
+    minHeight: 68,
+    marginTop: Spacing.md,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.lg,
+  },
+  startText: {
+    includeFontPadding: false,
+    marginBottom: 3,
+    fontFamily: Fonts.display,
+    fontSize: FontSize.xl,
+  },
+  second: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondText: {
+    fontSize: FontSize.md,
+    fontWeight: '600',
   },
 });

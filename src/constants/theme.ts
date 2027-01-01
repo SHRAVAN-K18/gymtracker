@@ -1,24 +1,48 @@
 /**
- * StarLift design tokens.
- * Dark-only (see app.json -> userInterfaceStyle): a black ground, grouped
- * rounded cards, and one green that means go, done, progress or selected.
+ * StarLift design tokens: the "One at a time" look in black and white.
+ * One thing fills the screen at a time, on pure black or pure white. Grey is
+ * only for quiet text and inputs, gold only marks a personal record, and red
+ * is only for errors and deletes.
  */
 
 export const Colors = {
   background: '#000000',
-  surface: '#1C1C1E',
-  surfaceElevated: '#2C2C2E',
-  border: '#38383A',
+  surface: '#161616',
+  surfaceElevated: '#262626',
+  border: '#2E2E2E',
   text: '#FFFFFF',
   // Both pass 4.5:1 for small text on background, surface and surfaceElevated.
-  textSecondary: '#AEAEB2',
-  textMuted: '#98989F',
-  accent: '#30D158',
+  textSecondary: '#BDBDBD',
+  textMuted: '#A3A3A3',
+  // Selection and markers.
+  accent: '#FFFFFF',
   accentText: '#000000',
-  // Green wash behind selected chips and badges.
-  accentSoft: 'rgba(48, 209, 88, 0.16)',
-  danger: '#FF453A',
-  success: '#30D158',
+  accentSoft: 'rgba(255, 255, 255, 0.16)',
+  link: '#FFFFFF',
+  // White sheets and buttons, with their text and quiet text.
+  primary: '#FFFFFF',
+  primaryText: '#000000',
+  inkMuted: '#595959',
+  // Input fields on a white sheet.
+  sheetField: '#EDEDED',
+  // Personal records.
+  record: '#FFC21A',
+  danger: '#FF7570',
+  success: '#FFFFFF',
+} as const;
+
+// Loaded in app/_layout.tsx. Custom faces carry their own weight, so styles
+// using them should not also set fontWeight.
+export const Fonts = {
+  // Titles and giant numbers.
+  display: 'FamiljenGrotesk_700Bold',
+  heading: 'FamiljenGrotesk_700Bold',
+  number: 'FamiljenGrotesk_700Bold',
+  numberSemi: 'FamiljenGrotesk_600SemiBold',
+  body: 'FamiljenGrotesk_400Regular',
+  bodyMedium: 'FamiljenGrotesk_500Medium',
+  bodySemi: 'FamiljenGrotesk_600SemiBold',
+  bodyBold: 'FamiljenGrotesk_700Bold',
 } as const;
 
 export const Spacing = {
@@ -31,9 +55,9 @@ export const Spacing = {
 } as const;
 
 export const Radius = {
-  sm: 10,
+  sm: 12,
   md: 16,
-  lg: 20,
+  lg: 24,
   pill: 999,
 } as const;
 

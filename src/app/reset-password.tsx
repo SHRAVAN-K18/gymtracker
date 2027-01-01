@@ -1,12 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-} from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { Text } from '@/components/text';
 
 import { Button, PasswordField, Screen } from '@/components/ui';
 import { Colors, FontSize, Spacing } from '@/constants/theme';

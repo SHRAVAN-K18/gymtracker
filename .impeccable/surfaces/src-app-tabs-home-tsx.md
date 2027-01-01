@@ -7,21 +7,21 @@ related_targets: ["src/app","src/components"]
 
 # Surface brief: StarLift app (all screens)
 
-Scope: every app screen in src/app and shared components in src/components; replacement visual world (redesign).
+Scope: every app screen in src/app and shared components in src/components; replacement visual world and layout (redesign).
 Mode: operate. Audience and job: see PRODUCT.md (public lifters logging mid-workout).
-Constraints: keep StarLift name and flexing-figure logo; no new native packages for the preview (ship path decided after the user sees it); keep every feature and behaviour from the UI review.
+Constraints: keep StarLift name and flexing-figure logo; no new native packages; keep the data, screens and behaviours the app already has.
 Quality bar: the user named the Nike app as the craft level.
 
 ## Direction contract
 
-THESIS: A dark fitness app done to category-leader standard: black ground, grouped rounded cards, big confident type, one green that means "go / done / progress". Refuses the grey-boxes-with-white-buttons template the app had.
+THESIS: One thing fills the screen at a time. Refuses the dashboard of small cards that workout apps ship.
 
-OWN-WORLD: Pure black ground; cards #1C1C1E at 20 radius, no borders; raised #2C2C2E for inputs and chips; text white, secondary #8E8E93; one green #30D158 for primary actions, active tab, trained days, PRs and selection; red only for destructive and errors. System Roboto, bold 32-34 large titles, 20 bold section heads, tabular numbers.
+OWN-WORLD: Pure black and pure white sheets that swap places; grey only for quiet text and inputs. Familjen Grotesk in bold, sentence case, with numbers at giant scale. Gold only marks a personal record, red only errors and deletes.
 
-STORY: Opening the app shows today, this week at a glance and one big green Start workout. Logging stays one-handed with large targets. Progress and PRs read as rewards in green.
+STORY: The lifter opens the app, sees one workout and the top lift to beat, and presses Start. Logging shows one set at a time. Finishing flips the screen to white.
 
-FIRST VIEWPORT: Home: date small grey, large bold greeting title; a This week card (session count, week streak, 7-day strip with trained days in green); full-width green Start workout button 56pt; Recent workouts as stacked cards with PR counts in green; standard 4-tab bar with green active tab.
+FIRST VIEWPORT: Home: workout name large at top, last top lift in giant numerals, the week as seven bars, one full-width white Start workout button; the next workout is a white sheet peeking above the four-tab bar. Swipe up snaps to it.
 
-FORM: The usual (category standard), chosen by the user on the decision page; seed: 1c233a7e62bca53c.
+FORM: Challenger "One at a time" (vertical feed surface), chosen by the user, who then asked for a black theme and picked black and white; seed:5efa6041e54be5f3.
 
 FINISH: "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

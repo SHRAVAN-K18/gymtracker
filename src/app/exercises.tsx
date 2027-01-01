@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RestTimer } from '@/components/rest-timer';
@@ -15,7 +16,7 @@ import {
   Screen,
   TextField,
 } from '@/components/ui';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth-context';
 import { friendlyError } from '@/lib/errors';
 import { useRestTimer } from '@/lib/rest-timer-context';
@@ -68,6 +69,7 @@ export default function ExercisesScreen() {
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [search, setSearch] = useState('');
+  const [muscle, setMuscle] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [finishing, setFinishing] = useState(false);
   const [summary, setSummary] = useState<FinishSummary | null>(null);
@@ -124,11 +126,29 @@ export default function ExercisesScreen() {
 
   const filteredExercises = useMemo(() => {
     const query = search.toLowerCase().trim();
-    if (!query) return exercises;
     return exercises.filter(
-      (e) => e.name.toLowerCase().includes(query) || e.muscle_group.toLowerCase().includes(query)
+      (e) =>
+        (!muscle || e.muscle_group === muscle) &&
+        (!query ||
+          e.name.toLowerCase().includes(query) ||
+          e.muscle_group.toLowerCase().includes(query))
     );
-  }, [search, exercises]);
+  }, [search, muscle, exercises]);
+
+  const totals = useMemo(() => {
+    let sets = 0;
+    let volume = 0;
+    for (const entry of logged) {
+      sets += entry.sets.length;
+      for (const set of entry.sets) volume += set.weight * set.reps;
+    }
+    return { exercises: logged.length, sets, volume };
+  }, [logged]);
+
+  // With a template, the next exercise to do leads the screen.
+  const nextUp = template?.exercises.find((e) => !doneIds.has(e.id)) ?? null;
+
+  const filtering = search.trim().length > 0 || muscle !== null;
 
   function selectExercise(exercise: Pick<Exercise, 'id' | 'name' | 'muscle_group'>) {
     router.push({
@@ -260,137 +280,217 @@ export default function ExercisesScreen() {
   }
 
   return (
-    <Screen style={{ paddingTop: insets.top + Spacing.md, paddingHorizontal: Spacing.lg }}>
-      <Header
-        title="Add exercise"
-        right={
-          <Pressable
-            onPress={() => setShowForm((v) => !v)}
-            style={styles.newButtonTarget}
-            accessibilityRole="button"
-            accessibilityLabel={showForm ? 'Cancel new exercise' : 'Create a new exercise'}>
-            <Text style={styles.newButton}>{showForm ? 'Cancel' : '+ New'}</Text>
-          </Pressable>
-        }
-      />
-
-      <View style={styles.timer}>
-        <RestTimer />
-      </View>
-
-      {showForm ? (
-        <Card style={styles.form}>
-          <Text style={styles.label}>NAME</Text>
-          <TextField
-            placeholder="Exercise name"
-            value={newName}
-            onChangeText={setNewName}
-            maxLength={60}
-            autoCapitalize="words"
-          />
-
-          <Text style={styles.label}>MUSCLE GROUP</Text>
-          <View style={styles.chips}>
-            {MUSCLE_GROUPS.map((group) => (
-              <Pressable
-                key={group}
-                onPress={() => setNewGroup(group)}
-                hitSlop={{ top: 4, bottom: 4 }}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: newGroup === group }}
-                style={[styles.chip, newGroup === group && styles.chipActive]}>
-                <Text style={[styles.chipText, newGroup === group && styles.chipTextActive]}>
-                  {group}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Button label="Save" loading={saving} onPress={createExercise} />
-        </Card>
-      ) : (
-        <TextField
-          placeholder="Search"
-          value={search}
-          onChangeText={setSearch}
-          style={styles.search}
+    <Screen style={{ paddingTop: insets.top + Spacing.sm }}>
+      <View style={styles.pad}>
+        <Header
+          title="Workout"
+          right={
+            <Pressable
+              onPress={() => setShowForm((v) => !v)}
+              style={styles.newButtonTarget}
+              accessibilityRole="button"
+              accessibilityLabel={showForm ? 'Cancel new exercise' : 'Create a new exercise'}>
+              <Text style={styles.newButton}>{showForm ? 'Cancel' : 'New exercise'}</Text>
+            </Pressable>
+          }
         />
-      )}
+
+        <ElapsedTime />
+        <Text style={styles.liveLine}>
+          {totals.exercises} {totals.exercises === 1 ? 'exercise' : 'exercises'}, {totals.sets}{' '}
+          {totals.sets === 1 ? 'set' : 'sets'}, {formatKg(totals.volume)} kg
+        </Text>
+
+        <View style={styles.timer}>
+          <RestTimer />
+        </View>
+      </View>
 
       {loading ? (
         <LoadingState />
       ) : (
         <FlatList
-          data={filteredExercises}
+          data={showForm ? [] : filteredExercises}
           keyExtractor={(item) => item.id.toString()}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: Spacing.lg }}
+          contentContainerStyle={styles.listContent}
           ListHeaderComponent={
-            search.trim() ? null : (
-              <View>
-                {logged.length > 0 && (
-                  <View style={styles.logged}>
-                    <Text style={[styles.label, styles.listLabel]}>THIS WORKOUT</Text>
-                    {logged.map((entry) => (
-                      <View key={entry.exerciseId} style={styles.loggedRow}>
+            <View>
+              {!filtering && !showForm && nextUp && (
+                <View style={styles.next}>
+                  <Text style={styles.nextName} maxFontSizeMultiplier={1.2} accessibilityRole="header">
+                    {nextUp.name}
+                  </Text>
+                  <Text style={styles.nextMeta}>Next, {nextUp.muscle_group}</Text>
+                  <Button
+                    label="Log sets"
+                    variant="inverse"
+                    style={styles.nextButton}
+                    onPress={() => selectExercise(nextUp)}
+                    accessibilityLabel={`Log sets for ${nextUp.name}`}
+                  />
+                </View>
+              )}
+
+              {!filtering && !showForm && logged.length > 0 && (
+                <View style={styles.block}>
+                  <Text style={styles.blockTitle} accessibilityRole="header">
+                    This workout
+                  </Text>
+                  {logged.map((entry) => (
+                    <Pressable
+                      key={entry.exerciseId}
+                      onPress={() => {
+                        const ex = exercises.find((e) => e.id === entry.exerciseId);
+                        if (ex) selectExercise(ex);
+                      }}
+                      style={({ pressed }) => [styles.loggedCard, pressed && styles.pressed]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${entry.name}, ${entry.sets.length} sets logged. Add more sets`}>
+                      <View style={styles.loggedHead}>
                         <Text style={styles.loggedName} numberOfLines={1}>
                           {entry.name}
                         </Text>
-                        <Text style={styles.loggedSets} numberOfLines={1}>
-                          {entry.sets.map((s) => `${s.weight}×${s.reps}`).join('  ')}
-                        </Text>
+                        <CheckMark />
                       </View>
-                    ))}
-                  </View>
-                )}
-                {template && (
+                      <View style={styles.setPills}>
+                        {entry.sets.map((set, i) => (
+                          <View key={i} style={styles.setPill}>
+                            <Text style={styles.setPillText}>
+                              {set.weight} kg × {set.reps}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              {!filtering && !showForm && template && (
+                <View style={styles.block}>
+                  <Text style={styles.blockTitle} accessibilityRole="header">
+                    {template.name}
+                  </Text>
                   <View>
-                    <Text style={[styles.label, styles.listLabel]}>
-                      {template.name.toUpperCase()}
-                    </Text>
-                    {template.exercises.map((exercise) => {
+                    {template.exercises.map((exercise, index) => {
                       const done = doneIds.has(exercise.id);
                       return (
                         <Pressable
                           key={exercise.id}
-                          style={[styles.exercise, done && styles.exerciseDone]}
+                          style={({ pressed }) => [
+                            styles.row,
+                            index > 0 && styles.rowDivider,
+                            pressed && styles.pressed,
+                          ]}
                           onPress={() => selectExercise(exercise)}
                           accessibilityRole="button"
                           accessibilityLabel={`${exercise.name}${done ? ', logged' : ''}`}>
-                          <View style={styles.exerciseText}>
-                            <Text style={styles.exerciseName}>{exercise.name}</Text>
-                            <Text style={styles.muscle}>{exercise.muscle_group}</Text>
+                          <View style={[styles.stepBadge, done && styles.stepBadgeDone]}>
+                            {done ? (
+                              <CheckMark color={Colors.accentText} />
+                            ) : (
+                              <Text style={styles.stepText}>{index + 1}</Text>
+                            )}
                           </View>
-                          {done ? <CheckMark /> : <Chevron />}
+                          <View style={styles.rowText}>
+                            <Text style={[styles.rowName, done && styles.rowNameDone]}>
+                              {exercise.name}
+                            </Text>
+                            <Text style={styles.rowMeta}>{exercise.muscle_group}</Text>
+                          </View>
+                          <Chevron />
                         </Pressable>
                       );
                     })}
                   </View>
-                )}
-                {(logged.length > 0 || template) && (
-                  <Text style={[styles.label, styles.listLabel, styles.allLabel]}>
-                    ALL EXERCISES
+                </View>
+              )}
+
+              {showForm ? (
+                <Card style={styles.form}>
+                  <Text style={styles.formTitle}>New exercise</Text>
+                  <TextField
+                    placeholder="Exercise name"
+                    value={newName}
+                    onChangeText={setNewName}
+                    maxLength={60}
+                    autoCapitalize="words"
+                  />
+                  <Text style={styles.formLabel}>Muscle group</Text>
+                  <View style={styles.chipsWrap}>
+                    {MUSCLE_GROUPS.map((group) => (
+                      <Pressable
+                        key={group}
+                        onPress={() => setNewGroup(group)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: newGroup === group }}
+                        style={[styles.chip, newGroup === group && styles.chipActive]}>
+                        <Text style={[styles.chipText, newGroup === group && styles.chipTextActive]}>
+                          {group}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <Button label="Save exercise" loading={saving} onPress={createExercise} />
+                </Card>
+              ) : (
+                <View style={styles.block}>
+                  <Text style={styles.blockTitle} accessibilityRole="header">
+                    Add exercise
                   </Text>
-                )}
-              </View>
-            )
+                  <TextField
+                    placeholder="Search exercises"
+                    value={search}
+                    onChangeText={setSearch}
+                    returnKeyType="search"
+                  />
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.chipsRow}
+                    style={styles.chipsScroll}>
+                    {[null, ...MUSCLE_GROUPS].map((group) => {
+                      const active = muscle === group;
+                      return (
+                        <Pressable
+                          key={group ?? 'all'}
+                          onPress={() => setMuscle(group)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active }}
+                          style={[styles.chip, active && styles.chipActive]}>
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {group ?? 'All'}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+            </View>
           }
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const isCustom = item.created_by !== null;
             const done = doneIds.has(item.id);
             return (
               <Pressable
-                style={styles.exercise}
+                style={({ pressed }) => [
+                  styles.row,
+                  index > 0 && styles.rowDivider,
+                  pressed && styles.pressed,
+                ]}
                 onPress={() => selectExercise(item)}
                 // Custom exercises are deleted with a long press, away from the tap that opens them.
                 onLongPress={isCustom ? () => confirmDelete(item) : undefined}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.name}${done ? ', logged' : ''}`}
                 accessibilityHint={isCustom ? 'Long press to delete this custom exercise' : undefined}>
-                <View style={styles.exerciseText}>
-                  <Text style={styles.exerciseName}>{item.name}</Text>
-                  <Text style={styles.muscle}>
+                <View style={styles.rowText}>
+                  <Text style={styles.rowName}>{item.name}</Text>
+                  <Text style={styles.rowMeta}>
                     {item.muscle_group}
                     {isCustom ? ' · Custom · hold to delete' : ''}
                   </Text>
@@ -400,30 +500,27 @@ export default function ExercisesScreen() {
             );
           }}
           ListEmptyComponent={
-            <View>
-              <EmptyState label="No exercises found." />
-              {search.trim().length > 1 && (
-                <Button
-                  label={`Create "${search.trim()}"`}
-                  variant="secondary"
-                  onPress={() => {
-                    setNewName(search.trim());
-                    setShowForm(true);
-                  }}
-                />
-              )}
-            </View>
+            showForm ? null : (
+              <View>
+                <EmptyState label="No exercises found." />
+                {search.trim().length > 1 && (
+                  <Button
+                    label={`Create "${search.trim()}"`}
+                    variant="secondary"
+                    onPress={() => {
+                      setNewName(search.trim());
+                      setShowForm(true);
+                    }}
+                  />
+                )}
+              </View>
+            )
           }
         />
       )}
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
-        <Button
-          label="Finish workout"
-          variant="secondary"
-          loading={finishing}
-          onPress={finishWorkout}
-        />
+        <Button label="Finish workout" loading={finishing} onPress={finishWorkout} />
       </View>
 
       <FinishDialog
@@ -437,56 +534,192 @@ export default function ExercisesScreen() {
   );
 }
 
+// Time since this screen opened, which is when the workout started. Ticks on
+// its own so the rest of the screen doesn't re-render every second.
+function ElapsedTime() {
+  const [startedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const total = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const text = h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+    : `${m}:${String(sec).padStart(2, '0')}`;
+  return (
+    <View accessible accessibilityLabel={`Workout time ${m} minutes`}>
+      <Text style={styles.elapsed} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function formatKg(volume: number) {
+  if (volume >= 10000) return `${(volume / 1000).toFixed(1)}k`;
+  return Math.round(volume).toLocaleString();
+}
+
 const styles = StyleSheet.create({
+  pad: {
+    paddingHorizontal: Spacing.lg,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
   newButtonTarget: {
     minHeight: 44,
     minWidth: 44,
     alignItems: 'flex-end',
     justifyContent: 'center',
   },
-  newButton: {
+  newButton: { color: Colors.link, fontFamily: Fonts.heading, fontSize: 16, },
+  elapsed: {
     color: Colors.text,
-    fontSize: FontSize.sm,
-    fontWeight: '700',
+    fontFamily: Fonts.number,
+    fontSize: 104,
+    lineHeight: 106,
+    letterSpacing: -4,
+    fontVariant: ['tabular-nums'],
+    marginTop: -Spacing.md,
+  },
+  liveLine: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.md,
+    marginBottom: Spacing.md,
+  },
+  // The one thing to do next: a white sheet with a black button.
+  next: {
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    marginTop: Spacing.sm,
+  },
+  nextName: {
+    color: Colors.primaryText,
+    fontFamily: Fonts.display,
+    fontSize: 36,
+    lineHeight: 38,
+    letterSpacing: -1,
+  },
+  nextMeta: {
+    color: Colors.inkMuted,
+    fontSize: FontSize.md,
+    marginTop: Spacing.xs,
+  },
+  nextButton: {
+    marginTop: Spacing.lg,
   },
   timer: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
-  logged: {
-    marginBottom: Spacing.md,
+  listContent: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.lg,
   },
-  loggedRow: {
+  block: {
+    marginTop: Spacing.lg,
+    gap: Spacing.sm + 2,
+  },
+  blockTitle: { color: Colors.text, fontFamily: Fonts.heading, fontSize: FontSize.xl, },
+  loggedCard: {
     paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    gap: Spacing.sm + 2,
+  },
+  loggedHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
   },
   loggedName: {
+    flex: 1,
     color: Colors.text,
-    fontSize: FontSize.md,
+    fontSize: FontSize.md + 1,
     fontWeight: '600',
   },
-  loggedSets: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  form: {
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  label: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-  },
-  chips: {
+  setPills: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
   },
+  setPill: {
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  setPillText: { color: Colors.text, fontFamily: Fonts.numberSemi, fontSize: 15, fontVariant: ['tabular-nums'] },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 64,
+    paddingVertical: Spacing.sm + 2,
+    gap: Spacing.md,
+  },
+  rowDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.border,
+  },
+  rowText: {
+    flex: 1,
+  },
+  rowName: {
+    color: Colors.text,
+    fontSize: FontSize.md,
+    fontWeight: '600',
+  },
+  rowNameDone: {
+    color: Colors.textSecondary,
+  },
+  rowMeta: {
+    color: Colors.textMuted,
+    marginTop: 3,
+    fontSize: FontSize.sm - 1,
+  },
+  stepBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBadgeDone: {
+    backgroundColor: Colors.accent,
+  },
+  stepText: { color: Colors.text, fontFamily: Fonts.number, fontSize: 16 },
+  form: {
+    marginTop: Spacing.lg,
+    gap: Spacing.sm + 2,
+  },
+  formTitle: { color: Colors.text, fontFamily: Fonts.heading, fontSize: FontSize.xl },
+  formLabel: {
+    color: Colors.textMuted,
+    fontSize: FontSize.sm,
+    fontWeight: '600',
+    marginTop: Spacing.xs,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  chipsScroll: {
+    marginHorizontal: -Spacing.lg,
+    marginBottom: Spacing.xs,
+  },
+  chipsRow: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+  },
   chip: {
-    minHeight: 40,
+    minHeight: 48,
     justifyContent: 'center',
     backgroundColor: Colors.surfaceElevated,
     borderRadius: Radius.pill,
@@ -504,49 +737,9 @@ const styles = StyleSheet.create({
     color: Colors.accentText,
     fontWeight: '700',
   },
-  search: {
-    marginBottom: Spacing.md,
-  },
-  exercise: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: Radius.lg,
-    marginBottom: Spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  exerciseText: {
-    flex: 1,
-  },
-  exerciseName: {
-    color: Colors.text,
-    fontSize: FontSize.md,
-    fontWeight: '600',
-  },
-  muscle: {
-    color: Colors.textSecondary,
-    marginTop: 4,
-    fontSize: FontSize.xs,
-  },
-  arrow: {
-    color: Colors.textSecondary,
-    fontSize: 24,
-  },
-  check: {
-    color: Colors.success,
-    fontSize: FontSize.md,
-    fontWeight: '800',
-  },
-  exerciseDone: {
-    borderColor: Colors.textMuted,
-  },
-  listLabel: {
-    marginBottom: Spacing.sm,
-  },
-  allLabel: {
-    marginTop: Spacing.sm,
-  },
   footer: {
     paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    backgroundColor: Colors.background,
   },
 });

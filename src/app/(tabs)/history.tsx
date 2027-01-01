@@ -1,10 +1,11 @@
 import { Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState, Header, LoadingState, Screen } from '@/components/ui';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useWorkoutHistory } from '@/hooks/use-workout-history';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -136,6 +137,8 @@ function SessionCard({
   const groups = groupByExercise(session);
   const exerciseNames = Object.keys(groups);
   const totalSets = session.workout_sets.length;
+  const heaviest = Math.max(...session.workout_sets.map((set) => Number(set.weight)));
+  const day = new Date(session.workout_date + 'T00:00:00');
 
   return (
     <View style={styles.card}>
@@ -145,13 +148,17 @@ function SessionCard({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${formatDate(session.workout_date)}, ${exerciseNames.length} exercises, ${totalSets} sets`}>
+        <Text style={styles.dayNumber} maxFontSizeMultiplier={1.2}>
+          {day.getDate()}
+        </Text>
         <View style={styles.cardHeaderText}>
-          <Text style={styles.date}>{formatDate(session.workout_date)}</Text>
+          <Text style={styles.date}>{formatDay(session.workout_date)}</Text>
           <Text style={styles.summary}>
-            {exerciseNames.length} {exerciseNames.length === 1 ? 'exercise' : 'exercises'} ·{' '}
+            {exerciseNames.length} {exerciseNames.length === 1 ? 'exercise' : 'exercises'},{' '}
             {totalSets} {totalSets === 1 ? 'set' : 'sets'}
           </Text>
         </View>
+        <Text style={styles.heaviest}>{heaviest} kg</Text>
         <View style={[styles.chevron, open && styles.chevronOpen]} />
       </Pressable>
 
@@ -230,6 +237,13 @@ function formatDate(dateStr: string) {
   return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
+// Just the weekday: the day number is already shown large.
+function formatDay(dateStr: string) {
+  const text = formatDate(dateStr);
+  if (text === 'Today' || text === 'Yesterday') return text;
+  return new Date(dateStr + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' });
+}
+
 function formatLong(dateStr: string) {
   return new Date(dateStr + 'T00:00:00').toLocaleDateString(undefined, {
     weekday: 'long',
@@ -247,42 +261,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    marginBottom: Spacing.sm,
-    paddingBottom: Spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    marginBottom: Spacing.xs,
   },
-  monthTitle: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '800',
-  },
+  monthTitle: { color: Colors.text, fontFamily: Fonts.heading, fontSize: FontSize.xl, },
   monthCount: {
     color: Colors.textMuted,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.sm,
   },
   card: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    marginBottom: Spacing.sm,
-    overflow: 'hidden',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: Spacing.md,
+    gap: Spacing.md,
+    minHeight: 84,
   },
   cardHeaderText: {
     flex: 1,
   },
+  dayNumber: {
+    color: Colors.text,
+    fontFamily: Fonts.number,
+    fontSize: 52,
+    lineHeight: 56,
+    letterSpacing: -2,
+    width: 66,
+  },
+  heaviest: {
+    color: Colors.text,
+    fontFamily: Fonts.number,
+    fontSize: FontSize.lg,
+  },
   date: {
     color: Colors.text,
-    fontSize: FontSize.md,
+    fontSize: FontSize.lg,
     fontWeight: '700',
   },
   summary: {
     color: Colors.textSecondary,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.sm,
     marginTop: 2,
   },
   // Drawn chevron: points right when closed, down when open.
@@ -299,11 +318,8 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '135deg' }],
   },
   cardBody: {
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingTop: Spacing.md,
+    paddingLeft: 82,
+    paddingBottom: Spacing.lg,
   },
   exerciseBlock: {
     marginBottom: Spacing.sm,

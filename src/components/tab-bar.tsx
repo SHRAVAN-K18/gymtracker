@@ -1,6 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { ComponentType } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 
 import { HistoryIcon, HomeIcon, ProfileIcon, ProgressIcon } from '@/components/tab-icons';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
@@ -13,7 +14,7 @@ const ICONS: Record<string, ComponentType<{ color: string }>> = {
 };
 
 // Bottom navigation. Tabs are peers, so switching is instant: the active tab is
-// shown by a green icon and label, with no sliding or bouncing highlight.
+// shown by a white icon and label with a short bar, with no sliding or bouncing highlight.
 export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
   return (
     <View
@@ -40,7 +41,7 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
             accessibilityState={{ selected: focused }}
             accessibilityLabel={label}>
             <View style={styles.iconSlot}>
-              <Icon color={focused ? Colors.accent : Colors.textMuted} />
+              <Icon color={focused ? Colors.text : Colors.textMuted} />
             </View>
             <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
               {label}
@@ -56,9 +57,9 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: '#111111',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.border,
+    backgroundColor: Colors.background,
+    borderTopColor: Colors.surface,
+    borderTopWidth: 1,
     paddingTop: Spacing.sm,
     paddingHorizontal: Spacing.sm,
   },
@@ -80,14 +81,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   labelActive: {
-    color: Colors.accent,
+    color: Colors.text,
     fontWeight: '700',
   },
   // A short bar under the active label, so the state doesn't rely on colour alone.
   marker: {
-    width: 16,
-    height: 2,
-    borderRadius: 1,
+    width: 18,
+    height: 3,
+    borderRadius: 2,
     backgroundColor: 'transparent',
   },
   markerActive: {

@@ -3,17 +3,17 @@ import {
   Pressable,
   PressableProps,
   StyleSheet,
-  Text,
   TextInput,
   TextInputProps,
   View,
   ViewProps,
 } from 'react-native';
+import { Text } from '@/components/text';
 
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Radius, Spacing } from '@/constants/theme';
 
 // Full-screen page.
 export function Screen({ style, children, ...props }: ViewProps) {
@@ -30,7 +30,8 @@ export function Card({ style, ...props }: ViewProps) {
 
 type ButtonProps = PressableProps & {
   label: string;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  // 'inverse' is the main button on a white sheet.
+  variant?: 'primary' | 'secondary' | 'ghost' | 'inverse';
   loading?: boolean;
 };
 
@@ -51,6 +52,7 @@ export function Button({
         variant === 'primary' && styles.buttonPrimary,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'ghost' && styles.buttonGhost,
+        variant === 'inverse' && styles.buttonInverse,
         isDisabled && styles.buttonDisabled,
         pressed && !isDisabled && styles.buttonPressed,
         style as object,
@@ -58,7 +60,7 @@ export function Button({
       disabled={isDisabled}
       {...props}>
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? Colors.accentText : Colors.text} />
+        <ActivityIndicator color={variant === 'primary' ? Colors.primaryText : Colors.text} />
       ) : (
         <Text
           style={[
@@ -195,8 +197,8 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
   },
   button: {
-    borderRadius: Radius.md,
-    minHeight: 56,
+    borderRadius: Radius.pill,
+    minHeight: 60,
     paddingVertical: 16,
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',
@@ -204,10 +206,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   buttonPrimary: {
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primary,
   },
   buttonSecondary: {
     backgroundColor: Colors.surfaceElevated,
+  },
+  buttonInverse: {
+    backgroundColor: Colors.primaryText,
   },
   buttonGhost: {
     backgroundColor: 'transparent',
@@ -221,11 +226,14 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   buttonText: {
-    fontSize: FontSize.lg - 1,
-    fontWeight: '700',
+    includeFontPadding: false,
+    marginBottom: 3,
+    fontFamily: Fonts.heading,
+    fontSize: FontSize.xl,
+   
   },
   buttonTextPrimary: {
-    color: Colors.accentText,
+    color: Colors.primaryText,
   },
   buttonTextSecondary: {
     color: Colors.text,
@@ -238,6 +246,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: Radius.md,
     fontSize: FontSize.md,
+    fontFamily: Fonts.body,
   },
   passwordInput: {
     paddingRight: 52,
@@ -280,9 +289,10 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     color: Colors.text,
-    fontSize: FontSize.display,
-    fontWeight: '700',
-    letterSpacing: -0.5,
+    fontFamily: Fonts.display,
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1.3,
   },
   header: {
     flexDirection: 'row',
@@ -310,12 +320,16 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '700',
+    fontFamily: Fonts.heading,
+    fontSize: FontSize.xxl,
+    lineHeight: 34,
+    letterSpacing: -0.5,
   },
   headerTitleLarge: {
-    fontSize: FontSize.display,
-    letterSpacing: -0.5,
+    fontFamily: Fonts.display,
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1.3,
   },
   subtitle: {
     color: Colors.textSecondary,
@@ -348,11 +362,11 @@ export function Chevron({
   color = Colors.textMuted,
   size = 9,
 }: {
-  direction?: 'right' | 'left' | 'down';
+  direction?: 'right' | 'left' | 'down' | 'up';
   color?: string;
   size?: number;
 }) {
-  const rotate = direction === 'right' ? '45deg' : direction === 'left' ? '-135deg' : '135deg';
+  const rotate = direction === 'right' ? '45deg' : direction === 'left' ? '-135deg' : direction === 'up' ? '-45deg' : '135deg';
   return (
     <View
       accessibilityElementsHidden

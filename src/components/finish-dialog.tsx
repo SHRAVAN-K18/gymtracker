@@ -1,8 +1,11 @@
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Modal, StyleSheet, Text, Vibration, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Vibration, View } from 'react-native';
+import { Text } from '@/components/text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Spacing } from '@/constants/theme';
 
 export type PrResult = {
   exercise_id: number;
@@ -25,7 +28,10 @@ type Props = {
   onClose: () => void;
 };
 
+// Full-screen summary after a workout. The screen turns white, and one giant
+// number leads: the best record, or the weight lifted when there is none.
 export function FinishDialog({ summary, onClose }: Props) {
+  const insets = useSafeAreaInsets();
   const prCount = summary?.prs.length ?? 0;
 
   // One celebratory buzz when a record is set: the moment worth feeling.
@@ -36,48 +42,62 @@ export function FinishDialog({ summary, onClose }: Props) {
   if (!summary) return null;
 
   const [top, ...others] = summary.prs;
-  const totals = `${summary.exercises} ${summary.exercises === 1 ? 'exercise' : 'exercises'} · ${
-    summary.sets
-  } ${summary.sets === 1 ? 'set' : 'sets'} · ${formatVolume(summary.volume)} kg lifted`;
 
   return (
-    <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.card} accessibilityViewIsModal>
-          {top ? (
-            <>
-              <Text style={styles.prHeading} accessibilityRole="header">
-                {prCount === 1 ? 'New personal record' : `${prCount} new personal records`}
-              </Text>
-              <Text style={styles.prName} numberOfLines={2}>
-                {top.exercise_name}
-              </Text>
-              <Text style={styles.prSet}>
-                {top.best_weight} kg × {top.best_reps}
-              </Text>
-              {top.previous_best > 0 && (
-                <Text style={styles.prDetail}>
-                  Est. 1RM {formatNumber(top.previous_best)} → {formatNumber(top.est_1rm)} kg
-                </Text>
-              )}
-              {others.slice(0, 2).map((pr) => (
-                <Text key={pr.exercise_id} style={styles.prOther} numberOfLines={1}>
-                  {pr.exercise_name} · {pr.best_weight} kg × {pr.best_reps}
-                </Text>
-              ))}
-              {others.length > 2 && <Text style={styles.prOther}>+{others.length - 2} more</Text>}
-              <Text style={styles.totals}>{totals}</Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.title} accessibilityRole="header">
-                Workout saved
-              </Text>
-              <Text style={styles.totalsPlain}>{totals}</Text>
-            </>
+    <Modal visible animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <StatusBar style="dark" />
+      <View
+        style={[styles.screen, { paddingTop: insets.top + Spacing.xl }]}
+        accessibilityViewIsModal>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <Text style={styles.title} maxFontSizeMultiplier={1.15} accessibilityRole="header">
+            {top ? (prCount === 1 ? 'New personal record' : `${prCount} new records`) : 'Workout complete'}
+          </Text>
+
+          <Text
+            style={styles.giant}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            allowFontScaling={false}>
+            {top ? top.best_weight : formatVolume(summary.volume)}
+          </Text>
+          <View style={styles.giantRow}>
+            <Text style={styles.giantLabel}>{top ? `${top.exercise_name}, kg` : 'kg lifted'}</Text>
+            {top && <Text style={styles.giantLabel}>× {top.best_reps}</Text>}
+          </View>
+          {top && top.previous_best > 0 && (
+            <Text style={styles.detail}>
+              Estimated 1RM up from {formatNumber(top.previous_best)} to {formatNumber(top.est_1rm)} kg
+            </Text>
           )}
 
-          <Button label="Done" onPress={onClose} style={styles.button} />
+          <Text style={styles.totals}>
+            {summary.exercises} {summary.exercises === 1 ? 'exercise' : 'exercises'}, {summary.sets}{' '}
+            {summary.sets === 1 ? 'set' : 'sets'}
+            {top ? `, ${formatVolume(summary.volume)} kg lifted` : ''}
+          </Text>
+
+          {others.length > 0 && (
+            <View style={styles.otherCard}>
+              {others.slice(0, 4).map((pr, i) => (
+                <View key={pr.exercise_id} style={[styles.otherRow, i > 0 && styles.otherDivider]}>
+                  <Text style={styles.otherName} numberOfLines={1}>
+                    {pr.exercise_name}
+                  </Text>
+                  <Text style={styles.otherSet}>
+                    {pr.best_weight} kg × {pr.best_reps}
+                  </Text>
+                </View>
+              ))}
+              {others.length > 4 && (
+                <Text style={styles.more}>+{others.length - 4} more records</Text>
+              )}
+            </View>
+          )}
+        </ScrollView>
+
+        <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
+          <Button label="Done" variant="inverse" onPress={onClose} />
         </View>
       </View>
     </Modal>
@@ -96,57 +116,53 @@ function formatVolume(volume: number) {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
+  screen: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.85)',
-    justifyContent: 'center',
-    padding: Spacing.lg,
+    backgroundColor: Colors.primary,
   },
-  card: {
-    width: '100%',
-    maxWidth: 380,
-    alignSelf: 'center',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
+  content: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.xl,
   },
   title: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '800',
-    textAlign: 'center',
+    color: Colors.primaryText,
+    fontFamily: Fonts.display,
+    fontSize: 48,
+    lineHeight: 50,
+    letterSpacing: -1.4,
   },
-  totalsPlain: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    textAlign: 'center',
-    marginTop: Spacing.sm,
-  },
-  prHeading: { color: Colors.success, fontSize: FontSize.sm, fontWeight: '700' },
-  prName: {
-    color: Colors.text,
-    fontSize: FontSize.xxl,
-    fontWeight: '800',
-    marginTop: Spacing.sm,
-  },
-  prSet: {
-    color: Colors.text,
-    fontSize: FontSize.display,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    marginTop: Spacing.xs,
-  },
-  prDetail: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: Spacing.xs },
-  prOther: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: Spacing.sm },
-  totals: {
-    color: Colors.textMuted,
-    fontSize: FontSize.sm,
+  giant: {
+    color: Colors.primaryText,
+    fontFamily: Fonts.display,
+    fontSize: 200,
+    lineHeight: 210,
+    letterSpacing: -8,
     marginTop: Spacing.lg,
-    paddingTop: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
   },
-  button: { marginTop: Spacing.lg },
+  giantRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.md },
+  giantLabel: { flexShrink: 1, color: Colors.primaryText, fontSize: FontSize.lg, fontWeight: '600' },
+  detail: { color: Colors.inkMuted, fontSize: FontSize.md, marginTop: Spacing.xs },
+  totals: { color: Colors.primaryText, fontSize: FontSize.md, fontWeight: '500', marginTop: Spacing.lg },
+  otherCard: {
+    marginTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: '#D6D6D6',
+  },
+  otherRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 56,
+    gap: Spacing.md,
+  },
+  otherDivider: {
+    borderTopWidth: 1,
+    borderTopColor: '#D6D6D6',
+  },
+  otherName: { flex: 1, color: Colors.primaryText, fontSize: FontSize.md, fontWeight: '600' },
+  otherSet: { color: Colors.primaryText, fontFamily: Fonts.number, fontSize: 20 },
+  more: { color: Colors.inkMuted, fontSize: FontSize.sm, paddingBottom: Spacing.md },
+  footer: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+  },
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 
 import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useRestTimer } from '@/lib/rest-timer-context';
@@ -98,7 +99,7 @@ const styles = StyleSheet.create({
   },
   boxActive: { borderColor: Colors.accent },
   boxDone: { borderColor: Colors.success },
-  label: { color: Colors.accent, fontSize: FontSize.sm, fontWeight: '700', width: 72 },
+  label: { color: Colors.link, fontSize: FontSize.sm, fontWeight: '700', width: 72 },
   labelDone: { color: Colors.success },
   time: {
     flex: 1,
@@ -125,5 +126,5 @@ const styles = StyleSheet.create({
   },
   chipSelected: { backgroundColor: Colors.accentSoft },
   chipText: { color: Colors.textSecondary, fontSize: FontSize.xs + 1, fontWeight: '600' },
-  chipTextSelected: { color: Colors.accent },
+  chipTextSelected: { color: Colors.link },
 });

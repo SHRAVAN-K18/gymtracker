@@ -10,13 +10,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, Chevron, Header, LoadingState, Screen, TextField } from '@/components/ui';
-import { Colors, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/use-profile';
 import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth-context';
@@ -292,22 +292,40 @@ export default function ProfileScreen() {
               </View>
             </Pressable>
 
+            <Text style={styles.identityName} numberOfLines={1}>
+              {name.trim() || 'Your profile'}
+            </Text>
+            <Text style={styles.identityEmail} numberOfLines={1}>
+              {email}
+            </Text>
+
             <View style={styles.photoActions}>
-              <Pressable onPress={pickPhoto} disabled={uploading} hitSlop={8}>
+              <Pressable
+                onPress={pickPhoto}
+                disabled={uploading}
+                style={styles.photoButton}
+                accessibilityRole="button">
                 <Text style={styles.photoLink}>
                   {profile?.avatar_url ? 'Change photo' : 'Add photo'}
                 </Text>
               </Pressable>
               {profile?.avatar_url && (
-                <Pressable onPress={confirmRemovePhoto} disabled={uploading} hitSlop={8}>
-                  <Text style={styles.removeLink}>Remove</Text>
+                <Pressable
+                  onPress={confirmRemovePhoto}
+                  disabled={uploading}
+                  style={styles.photoButton}
+                  accessibilityRole="button">
+                  <Text style={styles.removeLink}>Remove photo</Text>
                 </Pressable>
               )}
             </View>
           </View>
 
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            Your details
+          </Text>
           <Card style={styles.form}>
-            <Text style={styles.label}>NAME</Text>
+            <Text style={styles.label}>Name</Text>
             <TextField
               value={name}
               onChangeText={(value) => {
@@ -319,14 +337,9 @@ export default function ProfileScreen() {
               autoCapitalize="words"
             />
 
-            <Text style={styles.label}>EMAIL</Text>
-            <View style={styles.readOnly}>
-              <Text style={styles.readOnlyText}>{email}</Text>
-            </View>
-
             <View style={styles.twoColumns}>
               <View style={styles.column}>
-                <Text style={styles.label}>HEIGHT (CM)</Text>
+                <Text style={styles.label}>Height (cm)</Text>
                 <TextField
                   value={height}
                   onChangeText={(value) => {
@@ -340,7 +353,7 @@ export default function ProfileScreen() {
               </View>
               {/* Weight lives in the body weight log, so there's one place to change it. */}
               <View style={styles.column}>
-                <Text style={styles.label}>WEIGHT (KG)</Text>
+                <Text style={styles.label}>Weight (kg)</Text>
                 <Pressable
                   onPress={() => router.push('/body-weight' as Href)}
                   style={styles.readOnly}
@@ -358,7 +371,7 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            <Text style={styles.label}>GOAL</Text>
+            <Text style={styles.label}>Goal</Text>
             <View style={styles.chips}>
               {GOALS.map((item) => (
                 <Pressable
@@ -386,6 +399,11 @@ export default function ProfileScreen() {
           </Card>
 
           {PAYMENTS_LIVE && (
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              Membership
+            </Text>
+          )}
+          {PAYMENTS_LIVE && (
             <Card style={styles.supportCard}>
               <Pressable
                 style={styles.supportRow}
@@ -397,19 +415,32 @@ export default function ProfileScreen() {
             </Card>
           )}
 
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            Help
+          </Text>
           <Card style={styles.supportCard}>
-            <Pressable style={styles.supportRow} onPress={() => sendEmail('support')}>
+            <Pressable
+              style={styles.supportRow}
+              onPress={() => sendEmail('support')}
+              accessibilityRole="button">
               <Text style={styles.supportTitle}>Contact support</Text>
               <Chevron />
             </Pressable>
             <View style={styles.rule} />
-            <Pressable style={styles.supportRow} onPress={() => sendEmail('suggestion')}>
+            <Pressable
+              style={styles.supportRow}
+              onPress={() => sendEmail('suggestion')}
+              accessibilityRole="button">
               <Text style={styles.supportTitle}>Send a suggestion</Text>
               <Chevron />
             </Pressable>
           </Card>
 
-          <Button label="Log out" variant="secondary" onPress={confirmLogout} />
+          <Card style={[styles.supportCard, styles.logoutCard]}>
+            <Pressable style={styles.supportRow} onPress={confirmLogout} accessibilityRole="button">
+              <Text style={styles.logoutText}>Log out</Text>
+            </Pressable>
+          </Card>
 
           <Pressable
             onPress={confirmDeleteAccount}
@@ -434,20 +465,26 @@ export default function ProfileScreen() {
 const AVATAR = 104;
 
 const styles = StyleSheet.create({
-  photoBlock: { alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm },
+  photoBlock: { alignItems: 'center', marginBottom: Spacing.sm },
   avatar: {
     width: AVATAR,
     height: AVATAR,
     borderRadius: AVATAR / 2,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderWidth: 3,
+    borderColor: Colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   avatarImage: { width: AVATAR, height: AVATAR },
   avatarInitial: { color: Colors.text, fontSize: 40, fontWeight: '800' },
+  identityName: { color: Colors.text, fontFamily: Fonts.display, fontSize: 36, marginTop: Spacing.md },
+  identityEmail: { color: Colors.textMuted, fontSize: FontSize.md - 1, marginTop: 2 },
+  photoButton: { minHeight: 44, justifyContent: 'center' },
+  sectionTitle: { color: Colors.text, fontFamily: Fonts.heading, fontSize: FontSize.xl, marginTop: Spacing.sm, marginBottom: -Spacing.xs },
+  logoutCard: { marginTop: Spacing.sm },
+  logoutText: { flex: 1, color: Colors.danger, fontSize: FontSize.md, fontWeight: '600' },
   avatarOverlay: {
     position: 'absolute',
     top: 0,
@@ -459,14 +496,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarOverlayText: { color: Colors.text, fontSize: FontSize.xs, fontWeight: '700' },
-  photoActions: { flexDirection: 'row', gap: Spacing.lg },
-  photoLink: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '700' },
-  removeLink: { color: Colors.danger, fontSize: FontSize.sm, fontWeight: '600' },
+  photoActions: { flexDirection: 'row', gap: Spacing.lg, marginTop: Spacing.xs },
+  photoLink: { color: Colors.link, fontSize: FontSize.md - 1, fontWeight: '600' },
+  removeLink: { color: Colors.textMuted, fontSize: FontSize.md - 1, fontWeight: '600' },
   form: { gap: Spacing.sm },
   label: {
     color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
+    fontSize: FontSize.sm,
+    fontWeight: '600',
     marginTop: Spacing.xs,
   },
   readOnly: {
@@ -493,10 +530,10 @@ const styles = StyleSheet.create({
   chipText: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '600' },
   chipTextActive: { color: Colors.accentText, fontWeight: '700' },
   supportCard: { paddingVertical: Spacing.xs },
-  supportRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.md },
+  supportRow: { flexDirection: 'row', alignItems: 'center', minHeight: 52 },
   supportTitle: { flex: 1, color: Colors.text, fontSize: FontSize.md, fontWeight: '600' },
   arrow: { color: Colors.textSecondary, fontSize: 24 },
-  rule: { height: 1, backgroundColor: Colors.border },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.border },
   deleteRow: { alignSelf: 'center', paddingVertical: Spacing.sm },
   deleteText: { color: Colors.danger, fontSize: FontSize.sm, fontWeight: '600' },
   version: { color: Colors.textMuted, fontSize: FontSize.xs, textAlign: 'center' },

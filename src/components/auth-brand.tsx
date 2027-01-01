@@ -1,6 +1,7 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Colors, Fonts, FontSize, Spacing } from '@/constants/theme';
 
 // Logo, app name and tagline shown at the top of the login and sign-up screens.
 export function AuthBrand() {
@@ -8,7 +9,7 @@ export function AuthBrand() {
     <View style={styles.brand}>
       <Image source={require('../../assets/images/logo-mark.png')} style={styles.logo} accessible={false} />
       <Text style={styles.appName} accessibilityRole="header">
-        STARLIFT
+        StarLift
       </Text>
       <Text style={styles.tagline}>Log your lifts. Watch your progress.</Text>
     </View>
@@ -21,16 +22,11 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   logo: {
-    width: 96,
-    height: 96,
+    width: 80,
+    height: 80,
     marginBottom: Spacing.md,
   },
-  appName: {
-    color: Colors.text,
-    fontSize: FontSize.xxl,
-    fontWeight: '800',
-    letterSpacing: 6,
-  },
+  appName: { color: Colors.text, fontFamily: Fonts.display, fontSize: 40 },
   tagline: {
     color: Colors.textSecondary,
     fontSize: FontSize.sm,

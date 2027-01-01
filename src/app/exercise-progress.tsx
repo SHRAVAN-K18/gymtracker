@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card, EmptyState, Header, LoadingState, Screen } from '@/components/ui';
@@ -132,7 +133,7 @@ export default function ExerciseProgressScreen() {
           <Card>
             <Text style={styles.chartTitle}>
               {activeMetric.label} ({activeMetric.unit}) · last {recent.length}{' '}
-              {recent.length === 1 ? 'session' : 'sessions'} · green = PR
+              {recent.length === 1 ? 'session' : 'sessions'} · gold = PR
             </Text>
             <BarChart points={recent} metric={metric} />
           </Card>
@@ -211,7 +212,7 @@ function formatDate(dateStr: string) {
 }
 
 const styles = StyleSheet.create({
-  bestValue: { color: Colors.text, fontSize: FontSize.display, fontWeight: '800' },
+  bestValue: { color: Colors.text, fontSize: 84, lineHeight: 88, letterSpacing: -3.4, fontWeight: '700' },
   bestLabel: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: 2 },
   bestMeta: { color: Colors.textSecondary, fontSize: FontSize.sm, marginTop: Spacing.sm },
   change: { color: Colors.success, fontSize: FontSize.sm, fontWeight: '600' },
@@ -238,7 +239,7 @@ const styles = StyleSheet.create({
   barArea: { height: 145, justifyContent: 'flex-end', alignItems: 'center', width: '100%' },
   barValue: { color: Colors.text, fontSize: 11, marginBottom: 3 },
   bar: { width: '65%', backgroundColor: Colors.textSecondary, borderRadius: 4 },
-  barPr: { backgroundColor: Colors.success },
+  barPr: { backgroundColor: Colors.record },
   barDate: { color: Colors.textMuted, fontSize: 11, marginTop: 2 },
   sectionTitle: {
     color: Colors.text,
@@ -258,6 +259,6 @@ const styles = StyleSheet.create({
   rowDetail: { color: Colors.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
   rowRight: { alignItems: 'flex-end' },
   rowValue: { color: Colors.text, fontSize: FontSize.md, fontWeight: '700' },
-  prBadge: { color: Colors.success, fontSize: FontSize.xs, fontWeight: '700', marginTop: 2 },
+  prBadge: { color: Colors.record, fontSize: FontSize.xs, fontWeight: '700', marginTop: 2 },
   footnote: { color: Colors.textMuted, fontSize: FontSize.xs, textAlign: 'center' },
 });
